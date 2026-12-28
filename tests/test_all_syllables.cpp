@@ -157,6 +157,24 @@ namespace
     return keys + marks;
   }
 
+  std::string commit_keys(const std::string &keys, bool vni)
+  {
+    KeyProcessor kp;
+    kp.set_method(vni ? METHOD_VNI : METHOD_TELEX);
+
+    for (char c : keys)
+      kp.handle_key(c);
+
+    return kp.commit();
+  }
+
+  bool is_natural(const std::u32string &coda, std::size_t tone)
+  {
+    const bool is_stop = coda == U"c" || coda == U"ch" || coda == U"p" || coda == U"t";
+
+    return !is_stop || tone >= 4;
+  }
+
   std::string type_keys(const std::string &keys, bool vni, char retype = 0)
   {
     KeyProcessor kp;
@@ -195,7 +213,12 @@ namespace
       orders.push_back(spell_inline(initial, vni) + head.substr(spell_inline(initial, vni).size() + 1) + tail + mark);
 
     for (const std::string &keys : orders)
+    {
       check_str(type_keys(keys, vni), want, keys);
+
+      if (is_natural(coda, tone))
+        check_str(commit_keys(keys, vni), want, keys + " commit");
+    }
 
     if (!coda.empty())
     {

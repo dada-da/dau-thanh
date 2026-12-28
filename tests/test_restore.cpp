@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2026 Cao Duc Anh <anhcd.151635@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.h"
+#include "key_processor.h"
+
+using namespace vietime;
+
+namespace
+{
+  using Cases = std::vector<std::pair<std::string, std::string>>;
+
+  std::string type_word(const std::string &keys, InputMethod method, bool auto_restore = true)
+  {
+    KeyProcessor kp;
+    kp.set_method(method);
+    kp.set_auto_restore(auto_restore);
+
+    for (char c : keys)
+    {
+      if (c == '<')
+        kp.backspace();
+      else
+        kp.handle_key(c);
+    }
+
+    return kp.handle_key(' ').commit_text;
+  }
+
+  void check_words(const Cases &cases, InputMethod method)
+  {
+    for (const auto &[keys, want] : cases)
+      check_str(type_word(keys, method), want + " ", keys);
+  }
+}
+
+void test_restore()
+{
+  check_words({{"web", "web"}, {"Web", "Web"}, {"WEB", "WEB"}, {"data", "data"},
+               {"with", "with"}, {"window", "window"}, {"windows", "windows"},
+               {"text", "text"}, {"user", "user"}, {"show", "show"}, {"free", "free"},
+               {"green", "green"}, {"book", "book"}, {"answer", "answer"},
+               {"twitter", "twitter"}, {"two", "two"}, {"please", "please"},
+               {"wweb", "web"}, {"google", "google"}, {"server", "server"},
+               {"browser", "browser"}, {"pass", "pas"}, {"passs", "pass"}, {"sever", "sever"}, {"case", "case"}, {"theses", "theses"}, {"mana", "mân"}},
+              METHOD_TELEX);
+
+  check_words({{"ddc", "đc"}, {"ddt", "đt"}, {"soos1", "số1"}, {"dduowcj", "được"},
+               {"dduowc", "đươc"}, {"ddawks", "đắk"}, {"Lawsk", "Lắk"}, {"Kroong", "Krông"},
+               {"Ploong", "Plông"}, {"booong", "boong"}, {"tuyps", "tuýp"}, {"huow", "huơ"},
+               {"nguowif", "người"}, {"tienges", "tiếng"}, {"vietej", "việt"},
+               {"uwmf", "ừm"}, {"hoong", "hông"}, {"nguyeenx", "nguyễn"},
+               {"giowf", "giờ"}, {"quoocs", "quốc"}, {"toansb<g<", "toán"}},
+              METHOD_TELEX);
+
+  check_words({{"nam2024", "nam2024"}, {"covid19", "covid19"}, {"Nam2026", "Nam2026"},
+               {"toan2", "toàn"}, {"to12", "tò"}, {"na20", "na"}, {"d9uoc75", "được"},
+               {"tie61ng", "tiếng"}, {"nam2024<<<<", "nam"}},
+              METHOD_VNI);
+
+  check_str(type_word("web", METHOD_TELEX, false), "ưeb ", "web, tat khoi phuc");
+}
