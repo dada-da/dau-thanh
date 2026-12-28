@@ -45,7 +45,7 @@ void test_restore()
                {"text", "text"}, {"user", "user"}, {"show", "show"}, {"free", "free"},
                {"green", "green"}, {"book", "book"}, {"answer", "answer"},
                {"twitter", "twitter"}, {"two", "two"}, {"please", "please"},
-               {"wweb", "web"}, {"google", "google"}, {"server", "server"},
+               {"www", "www"}, {"google", "google"}, {"server", "server"},
                {"browser", "browser"}, {"pass", "pas"}, {"passs", "pass"}, {"sever", "sever"}, {"case", "case"}, {"theses", "theses"}, {"mana", "mân"}},
               METHOD_TELEX);
 
@@ -63,5 +63,5 @@ void test_restore()
                {"tie61ng", "tiếng"}, {"nam2024<<<<", "nam"}},
               METHOD_VNI);
 
-  check_str(type_word("web", METHOD_TELEX, false), "ưeb ", "web, tat khoi phuc");
+  check_str(type_word("data", METHOD_TELEX, false), "dât ", "data, tat khoi phuc");
 }

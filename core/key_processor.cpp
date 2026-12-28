@@ -84,17 +84,6 @@ namespace vietime
       {
         const Transform t = history_[undo_pos];
 
-        if (t.inserted && t.pos + 1 == base_.size())
-        {
-          history_.erase(history_.begin() + static_cast<std::ptrdiff_t>(undo_pos));
-          base_[t.pos] = t.old_chars[0];
-          block_modified_pos_ = t.pos;
-          deliberate_undo_ = true;
-          result.consumed = true;
-
-          return result;
-        }
-
         if (base_.size() >= max_len_)
         {
           // Qua API khong toi duoc: max_len_ = VIETIME_MAX_CODE_POINT, API chan truoc
@@ -174,14 +163,6 @@ namespace vietime
       return result;
     }
 
-    if (!is_pass_through && insert_standalone_horn(key, is_upper))
-    {
-      record_key(c, base_.size() - 1);
-      result.consumed = true;
-
-      return result;
-    }
-
     push_raw(key, is_upper);
     record_key(c, base_.size() - 1);
 
@@ -196,28 +177,6 @@ namespace vietime
       return tone_ == tone_by_input_method(t.key);
 
     return t.pos < base_.size() && base_[t.pos + t.count - 1] != t.old_chars[t.count - 1];
-  }
-
-  bool KeyProcessor::insert_standalone_horn(char key, bool is_upper)
-  {
-    if (method_ != METHOD_TELEX || key != 'w')
-      return false;
-
-    if (std::any_of(base_.begin(), base_.end(), is_vowel))
-      return false;
-
-    Transform t;
-    t.key = key;
-    t.inserted = true;
-    t.pos = base_.size();
-    t.count = 1;
-    t.old_chars[0] = U'w';
-    history_.push_back(t);
-
-    upper_.push_back(is_upper ? 1 : 0);
-    base_.push_back(U'ư');
-
-    return true;
   }
 
   void KeyProcessor::push_raw(char key, bool is_upper)
