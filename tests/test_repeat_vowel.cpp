@@ -17,6 +17,7 @@ namespace
   {
     vietime_ctx *ctx = vietime_create();
     vietime_set_method(ctx, VIETIME_METHOD_TELEX);
+    vietime_set_auto_restore(ctx, 0);
 
     std::string out;
     for (unsigned char c : keys)

@@ -240,11 +240,14 @@ namespace vietime
   {
     const SyllableParts p = split_syllable(base);
 
-    if (p.nucleus.compare(0, 2, U"uơ") != 0)
+    if (p.nucleus.compare(0, 2, U"uơ") != 0 && p.nucleus.compare(0, 2, U"ưo") != 0)
       return;
 
     if (p.nucleus.size() > 2 || !p.coda.empty())
+    {
       base[p.nucleus_start] = U'ư';
+      base[p.nucleus_start + 1] = U'ơ';
+    }
   }
 
   bool is_tone_removal_key(char key, InputMethod method)

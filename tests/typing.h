@@ -13,6 +13,7 @@ inline std::string type_keys(const char *keys, vietime::InputMethod m,
 {
   vietime::KeyProcessor kp;
   kp.set_method(m);
+  kp.set_auto_restore(false);
   kp.set_tone_placement(p);
 
   std::string out;

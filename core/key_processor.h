@@ -26,6 +26,12 @@ namespace vietime
     Tone old_tone = TONE_NONE;
   };
 
+  struct RawKey
+  {
+    char key = 0;
+    std::size_t pos = 0;
+  };
+
   struct KeyResult
   {
     bool consumed = false;
@@ -44,6 +50,7 @@ namespace vietime
     void reset();
     void set_method(InputMethod m);
     void set_tone_placement(TonePlacement p);
+    void set_auto_restore(bool enabled);
     std::string commit();
 
     std::string preedit() const;
@@ -56,6 +63,12 @@ namespace vietime
     bool is_active(const Transform &t) const;
     bool insert_standalone_horn(char key, bool is_upper);
     void push_raw(char key, bool is_upper);
+    void record_key(char c, std::size_t pos);
+    void forget_key(char key);
+    bool is_digit_run(char key) const;
+    void make_literal();
+    bool should_restore() const;
+    std::string raw_text() const;
 
     std::u32string base_;
     std::vector<int> upper_;
@@ -65,6 +78,11 @@ namespace vietime
     InputMethod method_ = METHOD_TELEX;
     TonePlacement tone_placement_ = PLACEMENT_CLASSIC;
     std::vector<Transform> history_;
+    std::vector<RawKey> raw_;
+    bool literal_ = false;
+    bool late_circumflex_ = false;
+    bool deliberate_undo_ = false;
+    bool auto_restore_ = true;
   };
 }
 

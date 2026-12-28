@@ -20,6 +20,7 @@ void run_unicode_tests();
 void test_rime_table();
 void test_all_syllables();
 void test_telex_rules();
+void test_restore();
 
 int main(void)
 {
@@ -39,6 +40,7 @@ int main(void)
   test_rime_table();
   test_all_syllables();
   test_telex_rules();
+  test_restore();
 
   std::cout << "\n"
             << (g_failures == 0 ? "TAT CA PASS" : "CO LOI")

@@ -193,6 +193,16 @@ extern "C" int32_t vietime_set_tone_placement(vietime_ctx *ctx, VietimeTonePlace
   }
 }
 
+extern "C" int32_t vietime_set_auto_restore(vietime_ctx *ctx, int32_t enabled)
+{
+  if (ctx == nullptr)
+    return VIETIME_NULL_POINTER;
+
+  ctx->kp.set_auto_restore(enabled != 0);
+
+  return VIETIME_OK;
+}
+
 extern "C" uint32_t vietime_get_version(void)
 {
   return VIETIME_ABI_VERSION;
