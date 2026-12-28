@@ -14,11 +14,12 @@ namespace
 {
   using Cases = std::vector<std::pair<std::string, std::string>>;
 
-  std::string type_word(const std::string &keys, InputMethod method, bool auto_restore = true)
+  std::string type_word(const std::string &keys, InputMethod method, bool auto_restore = true, bool standalone_w = false)
   {
     KeyProcessor kp;
     kp.set_method(method);
     kp.set_auto_restore(auto_restore);
+    kp.set_standalone_w(standalone_w);
 
     for (char c : keys)
     {
@@ -62,6 +63,12 @@ void test_restore()
                {"toan2", "toàn"}, {"to12", "tò"}, {"na20", "na"}, {"d9uoc75", "được"},
                {"tie61ng", "tiếng"}, {"nam2024<<<<", "nam"}},
               METHOD_VNI);
+
+  const Cases standalone_w = {{"w", "ư"}, {"ww", "w"}, {"nhw", "như"}, {"ddwngs", "đứng"}, {"dwowcj", "dược"},
+                              {"web", "web"}, {"wweb", "web"}, {"window", "window"}, {"W", "Ư"}};
+
+  for (const auto &[keys, want] : standalone_w)
+    check_str(type_word(keys, METHOD_TELEX, true, true), want + " ", keys + " w bat");
 
   check_str(type_word("data", METHOD_TELEX, false), "dât ", "data, tat khoi phuc");
 }

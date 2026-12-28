@@ -19,6 +19,7 @@ namespace vietime
   {
     char key = 0;
     bool was_tone = false;
+    bool inserted = false;
     std::size_t pos = 0;
     std::size_t count = 0;
     char32_t old_chars[2] = {0, 0};
@@ -50,6 +51,7 @@ namespace vietime
     void set_method(InputMethod m);
     void set_tone_placement(TonePlacement p);
     void set_auto_restore(bool enabled);
+    void set_standalone_w(bool enabled);
     std::string commit();
 
     std::string preedit() const;
@@ -60,6 +62,7 @@ namespace vietime
     std::u32string render() const;
     Tone tone_by_input_method(char key) const;
     bool is_active(const Transform &t) const;
+    bool insert_standalone_horn(char key, bool is_upper);
     void push_raw(char key, bool is_upper);
     void record_key(char c, std::size_t pos);
     void forget_key(char key);
@@ -81,6 +84,7 @@ namespace vietime
     bool late_circumflex_ = false;
     bool deliberate_undo_ = false;
     bool auto_restore_ = true;
+    bool standalone_w_ = false;
   };
 }
 
