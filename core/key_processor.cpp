@@ -10,6 +10,7 @@
 #include "transform_engine.h"
 #include "utf8.h"
 #include "case_map.h"
+#include "spelling.h"
 
 namespace vietime
 {
@@ -35,7 +36,10 @@ namespace vietime
       return result;
     }
 
-    bool is_pass_through = false;
+    if (is_digit_run(key))
+      make_literal();
+
+    bool is_pass_through = literal_;
 
     if (is_modifier_block_key(key, method_) && block_modified_pos_.has_value())
       is_pass_through = true;
@@ -55,6 +59,11 @@ namespace vietime
         last.old_chars[1] = mod_result.old_chars[1];
 
         history_.push_back(last);
+        record_key(c, mod_result.pos + mod_result.count - 1);
+
+        if (method_ == METHOD_TELEX && key != 'w' && key != 'd' && !is_vowel(base_.back()))
+          late_circumflex_ = true;
+
         result.consumed = true;
 
         return result;
@@ -80,6 +89,7 @@ namespace vietime
           history_.erase(history_.begin() + static_cast<std::ptrdiff_t>(undo_pos));
           base_[t.pos] = t.old_chars[0];
           block_modified_pos_ = t.pos;
+          deliberate_undo_ = true;
           result.consumed = true;
 
           return result;
@@ -108,7 +118,14 @@ namespace vietime
           }
         }
 
+        if (to_lower_ascii(raw_.back().key) == key)
+        {
+          forget_key(key);
+          deliberate_undo_ = true;
+        }
+
         push_raw(key, is_upper);
+        record_key(c, base_.size() - 1);
         block_modified_pos_ = base_.size() - 1;
         result.consumed = true;
 
@@ -118,6 +135,7 @@ namespace vietime
       if (is_tone_removal_key(key, method_) && tone_ != TONE_NONE)
       {
         tone_ = TONE_NONE;
+        record_key(c, base_.size() - 1);
 
         history_.erase(
             std::remove_if(history_.begin(), history_.end(),
@@ -142,6 +160,7 @@ namespace vietime
         history_.push_back(last);
 
         tone_ = t;
+        record_key(c, base_.size() - 1);
         result.consumed = true;
 
         return result;
@@ -157,12 +176,14 @@ namespace vietime
 
     if (!is_pass_through && insert_standalone_horn(key, is_upper))
     {
+      record_key(c, base_.size() - 1);
       result.consumed = true;
 
       return result;
     }
 
     push_raw(key, is_upper);
+    record_key(c, base_.size() - 1);
 
     result.consumed = true;
 
@@ -179,7 +200,7 @@ namespace vietime
 
   bool KeyProcessor::insert_standalone_horn(char key, bool is_upper)
   {
-    if (method_ != METHOD_TELEX || key != 'w')
+    if (!standalone_w_ || method_ != METHOD_TELEX || key != 'w')
       return false;
 
     if (std::any_of(base_.begin(), base_.end(), is_vowel))
@@ -204,6 +225,88 @@ namespace vietime
     upper_.push_back(is_upper ? 1 : 0);
     base_.push_back(static_cast<char32_t>(static_cast<unsigned char>(key)));
     complete_horn_pair(base_);
+  }
+
+  void KeyProcessor::record_key(char c, std::size_t pos)
+  {
+    raw_.push_back({c, pos});
+  }
+
+  void KeyProcessor::forget_key(char key)
+  {
+    for (std::size_t i = raw_.size(); i > 0; i--)
+    {
+      if (to_lower_ascii(raw_[i - 1].key) == key)
+      {
+        raw_.erase(raw_.begin() + static_cast<std::ptrdiff_t>(i - 1));
+        return;
+      }
+    }
+  }
+
+  bool KeyProcessor::is_digit_run(char key) const
+  {
+    if (!auto_restore_ || method_ != METHOD_VNI || literal_ || block_modified_pos_.has_value())
+      return false;
+
+    if (key < '0' || key > '9' || raw_.size() < 2 || !has_vowel(base_))
+      return false;
+
+    return std::all_of(raw_.end() - 2, raw_.end(), [](const RawKey &r)
+                       { return r.key >= '0' && r.key <= '5'; });
+  }
+
+  void KeyProcessor::make_literal()
+  {
+    if (raw_.size() >= max_len_)
+      return;
+
+    base_.clear();
+    upper_.clear();
+    history_.clear();
+    tone_ = TONE_NONE;
+    literal_ = true;
+
+    for (std::size_t i = 0; i < raw_.size(); i++)
+    {
+      const char c = raw_[i].key;
+      const bool is_upper = is_upper_ascii(c);
+
+      base_.push_back(static_cast<char32_t>(static_cast<unsigned char>(is_upper ? to_lower_ascii(c) : c)));
+      upper_.push_back(is_upper ? 1 : 0);
+      raw_[i].pos = i;
+    }
+  }
+
+  bool KeyProcessor::should_restore() const
+  {
+    if (!auto_restore_ || literal_ || deliberate_undo_ || raw_.size() > max_len_)
+      return false;
+
+    const std::u32string word = base_.substr(0, base_.find_first_of(U"0123456789"));
+
+    if (!has_vowel(word))
+      return false;
+
+    if (preedit() == raw_text())
+      return false;
+
+    if (!is_valid_syllable(word, tone_))
+      return true;
+
+    const char32_t last = word.back();
+
+    return late_circumflex_ && tone_ == TONE_NONE && (last == U'c' || last == U'p' || last == U't');
+  }
+
+  std::string KeyProcessor::raw_text() const
+  {
+    std::string out;
+
+    for (const RawKey &r : raw_)
+      out.push_back(r.key);
+
+    return out;
   }
 
   std::u32string KeyProcessor::render() const
@@ -252,6 +355,18 @@ namespace vietime
 
     base_.pop_back();
     upper_.pop_back();
+
+    raw_.erase(
+        std::remove_if(raw_.begin(), raw_.end(),
+                       [this](const RawKey &r)
+                       {
+                         return r.pos >= base_.size();
+                       }),
+        raw_.end());
+
+    if (base_.empty())
+      literal_ = false;
+
     if (base_.empty())
       tone_ = TONE_NONE;
 
@@ -259,6 +374,7 @@ namespace vietime
     {
       tone_ = TONE_NONE;
       block_modified_pos_.reset();
+      deliberate_undo_ = false;
     }
 
     return true;
@@ -269,6 +385,10 @@ namespace vietime
     base_.clear();
     upper_.clear();
     history_.clear();
+    raw_.clear();
+    literal_ = false;
+    late_circumflex_ = false;
+    deliberate_undo_ = false;
     tone_ = TONE_NONE;
     block_modified_pos_.reset();
   }
@@ -305,12 +425,22 @@ namespace vietime
     tone_placement_ = p;
   }
 
+  void KeyProcessor::set_standalone_w(bool enabled)
+  {
+    standalone_w_ = enabled;
+  }
+
+  void KeyProcessor::set_auto_restore(bool enabled)
+  {
+    auto_restore_ = enabled;
+  }
+
   std::string KeyProcessor::commit()
   {
     if (empty())
       return "";
 
-    std::string out = preedit();
+    std::string out = should_restore() ? raw_text() : preedit();
     reset();
     return out;
   }

@@ -141,6 +141,8 @@ extern "C"
   VIETIME_API VietimeKeyResult vietime_reset(vietime_ctx *ctx); // bỏ đi toàn bộ ký tự trong preedit chứ không commit, backspace_count là số ký tự cần xoá. Muốn giữ lại text thì gọi vietime_flush trước
   VIETIME_API int32_t vietime_set_method(vietime_ctx *ctx, VietimeInputMethod m);
   VIETIME_API int32_t vietime_set_tone_placement(vietime_ctx *ctx, VietimeTonePlacement p);
+  VIETIME_API int32_t vietime_set_auto_restore(vietime_ctx *ctx, int32_t enabled);
+  VIETIME_API int32_t vietime_set_standalone_w(vietime_ctx *ctx, int32_t enabled);
   VIETIME_API uint32_t vietime_get_version(void);
   VIETIME_API VietimeKeyResult vietime_backspace(vietime_ctx *ctx); // xoá một ký tự trong preedit
   VIETIME_API VietimeKeyResult vietime_flush(vietime_ctx *ctx);     // trả về phần chưa commit trước khi reset
