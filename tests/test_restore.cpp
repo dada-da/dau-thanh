@@ -54,6 +54,7 @@ void test_restore()
                {"Ploong", "Plông"}, {"booong", "boong"}, {"tuyps", "tuýp"}, {"huow", "huơ"},
                {"nguowif", "người"}, {"tienges", "tiếng"}, {"vietej", "việt"},
                {"uwmf", "ừm"}, {"hoong", "hông"}, {"nguyeenx", "nguyễn"},
+               {"dduwocj", "được"}, {"thuwongf", "thường"}, {"nguwoif", "người"}, {"huwou", "hươu"},
                {"giowf", "giờ"}, {"quoocs", "quốc"}, {"toansb<g<", "toán"}},
               METHOD_TELEX);
 
