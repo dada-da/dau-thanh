@@ -1,0 +1,427 @@
+// SPDX-FileCopyrightText: 2026 Cao Duc Anh <anhcd.151635@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "hook.h"
+
+#include <atomic>
+#include <memory>
+
+#include "game_chat.h"
+#include "typist.h"
+#include "vk_to_cp.h"
+
+namespace vietime_win
+{
+  namespace
+  {
+    constexpr ULONG_PTR kOwnInput = 0x56696574;
+    constexpr wchar_t kFiller = 0x202F;
+    constexpr WORD kUnassignedKey = 0xE8;
+    constexpr UINT kMsgSettings = WM_APP + 10;
+    constexpr UINT kCheckInterval = 3000;
+
+    HWND g_owner = nullptr;
+    HANDLE g_thread = nullptr;
+    DWORD g_thread_id = 0;
+    std::atomic<bool> g_paused{false};
+
+    struct State
+    {
+      Settings settings;
+      Typist typist;
+      GameChat chat;
+      HHOOK keyboard = nullptr;
+      HHOOK mouse = nullptr;
+      HWND window = nullptr;
+      Field field = Field::Plain;
+      bool english_app = false;
+      bool own_window = false;
+      bool chord_broken = false;
+      bool hotkey_down = false;
+    };
+    State *g = nullptr;
+
+    bool is_down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
+
+    unsigned modifier_of(DWORD key)
+    {
+      switch (key)
+      {
+      case VK_CONTROL:
+      case VK_LCONTROL:
+      case VK_RCONTROL:
+        return kCtrl;
+      case VK_MENU:
+      case VK_LMENU:
+      case VK_RMENU:
+        return kAlt;
+      case VK_SHIFT:
+      case VK_LSHIFT:
+      case VK_RSHIFT:
+        return kShift;
+      case VK_LWIN:
+      case VK_RWIN:
+        return kWin;
+      default:
+        return 0;
+      }
+    }
+
+    unsigned held_modifiers()
+    {
+      return (is_down(VK_CONTROL) ? kCtrl : 0u) | (is_down(VK_MENU) ? kAlt : 0u) |
+             (is_down(VK_SHIFT) ? kShift : 0u) | (is_down(VK_LWIN) || is_down(VK_RWIN) ? kWin : 0u);
+    }
+
+    void add_event(std::vector<INPUT> &inputs, WORD key, WORD scan, DWORD flags)
+    {
+      INPUT input = {};
+      input.type = INPUT_KEYBOARD;
+      input.ki.wVk = key;
+      input.ki.wScan = scan;
+      input.ki.dwFlags = flags;
+      input.ki.dwExtraInfo = kOwnInput;
+      inputs.push_back(input);
+    }
+
+    void add_key(std::vector<INPUT> &inputs, WORD key, WORD scan, DWORD flags)
+    {
+      add_event(inputs, key, scan, flags);
+      add_event(inputs, key, scan, flags | KEYEVENTF_KEYUP);
+    }
+
+    void add_same_key(std::vector<INPUT> &inputs, const KBDLLHOOKSTRUCT &event)
+    {
+      add_event(inputs, static_cast<WORD>(event.vkCode), static_cast<WORD>(event.scanCode),
+                event.flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0u);
+    }
+
+    void send(const Reaction &reaction, const KBDLLHOOKSTRUCT &event)
+    {
+      const Edit &edit = reaction.edit;
+      std::vector<INPUT> inputs;
+      if (reaction.key_before_edit)
+        add_same_key(inputs, event);
+      std::size_t backspaces = edit.backspaces;
+      if (edit.clear_suggestion)
+      {
+        add_key(inputs, 0, kFiller, KEYEVENTF_UNICODE);
+        backspaces++;
+      }
+      const WORD backspace_scan = static_cast<WORD>(MapVirtualKeyW(VK_BACK, MAPVK_VK_TO_VSC));
+      for (std::size_t i = 0; i < backspaces; i++)
+        add_key(inputs, VK_BACK, backspace_scan, 0);
+      for (wchar_t c : widen(edit.insert))
+        add_key(inputs, 0, static_cast<WORD>(c), KEYEVENTF_UNICODE);
+      if (reaction.key_after_edit)
+        add_same_key(inputs, event);
+      if (!inputs.empty())
+        SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
+    }
+
+    bool suggests_while_typing(const std::string &exe)
+    {
+      static constexpr const char *apps[] = {
+          "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe",
+          "vivaldi.exe", "browser.exe", "msedgewebview2.exe", "excel.exe"};
+      for (const char *app : apps)
+      {
+        if (same_exe(exe, app))
+          return true;
+      }
+      return false;
+    }
+
+    void inspect_window(HWND window)
+    {
+      const bool changed = window != g->window;
+      if (changed)
+      {
+        g->typist.forget();
+        g->chat.close();
+      }
+      g->window = window;
+      g->field = Field::Plain;
+
+      DWORD process_id = 0;
+      GetWindowThreadProcessId(window, &process_id);
+      g->own_window = process_id == GetCurrentProcessId();
+      if (g->own_window)
+        return;
+
+      const std::string exe = window_exe(window);
+      const AppRule *rule = find_rule(g->settings, exe);
+      g->english_app = rule != nullptr && !rule->game;
+      if (g->english_app)
+        return;
+
+      std::vector<unsigned> chat_keys;
+      if (rule != nullptr)
+        chat_keys = {rule->chat_key};
+      else
+        chat_keys = known_game_chat_keys(exe, window_title(window));
+      if (chat_keys.empty() && runs_exclusive_fullscreen())
+        chat_keys = {kKeyEnter};
+
+      if (!chat_keys.empty())
+      {
+        g->field = Field::Game;
+        if (!g->chat.is_open())
+          g->chat.set_open_keys(chat_keys);
+      }
+      else if (suggests_while_typing(exe))
+      {
+        g->field = Field::Suggesting;
+      }
+    }
+
+    LRESULT CALLBACK on_mouse(int code, WPARAM message, LPARAM param)
+    {
+      if (code == HC_ACTION && message != WM_MOUSEMOVE && message != WM_MOUSEWHEEL)
+        g->typist.forget();
+      return CallNextHookEx(nullptr, code, message, param);
+    }
+
+    void watch_mouse()
+    {
+      const bool wanted = g->typist.composing() && g->field != Field::Game;
+      if (wanted && g->mouse == nullptr)
+      {
+        g->mouse = SetWindowsHookExW(WH_MOUSE_LL, on_mouse, GetModuleHandleW(nullptr), 0);
+      }
+      else if (!wanted && g->mouse != nullptr)
+      {
+        UnhookWindowsHookEx(g->mouse);
+        g->mouse = nullptr;
+      }
+    }
+
+    void toggle_mode()
+    {
+      g->typist.forget();
+      g->settings.vietnamese = !g->settings.vietnamese;
+      PostMessageW(g_owner, kMsgModeChanged, g->settings.vietnamese, 0);
+    }
+
+    bool handle_hotkey(DWORD key, bool down)
+    {
+      const Hotkey &hotkey = g->settings.hotkey;
+      const unsigned modifier = modifier_of(key);
+      const unsigned held = held_modifiers();
+
+      if (modifier == 0)
+      {
+        if (down)
+          g->chord_broken = true;
+        if (hotkey.key == 0 || key != hotkey.key)
+          return false;
+        if (!down)
+        {
+          const bool ours = g->hotkey_down;
+          g->hotkey_down = false;
+          return ours;
+        }
+        if (g->hotkey_down)
+          return true;
+        if (held != hotkey.modifiers)
+          return false;
+        g->hotkey_down = true;
+        if (held & kAlt)
+        {
+          std::vector<INPUT> inputs;
+          add_key(inputs, kUnassignedKey, 0, 0);
+          SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
+        }
+        toggle_mode();
+        return true;
+      }
+
+      if (down)
+      {
+        if ((held & ~modifier) == 0 && !(held & modifier))
+        {
+          g->chord_broken = false;
+          for (int button : {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON})
+            GetAsyncKeyState(button);
+        }
+        return false;
+      }
+
+      if (hotkey.key == 0 && !g->chord_broken && g->field != Field::Game &&
+          (held | modifier) == hotkey.modifiers)
+      {
+        const bool clicked = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
+                              GetAsyncKeyState(VK_MBUTTON)) != 0;
+        if (!clicked)
+          toggle_mode();
+        g->chord_broken = true;
+      }
+      return false;
+    }
+
+    KeyPress read_key(const KBDLLHOOKSTRUCT &event)
+    {
+      const DWORD key = event.vkCode;
+      if (modifier_of(key) == kShift || key == VK_CAPITAL)
+        return {KeyKind::Ignored, 0};
+      if (modifier_of(key) != 0 || (held_modifiers() & (kCtrl | kAlt | kWin)) || key == VK_PACKET ||
+          (key >= VK_NUMPAD0 && key <= VK_DIVIDE))
+        return {KeyKind::Other, 0};
+      if (key == VK_BACK)
+        return {KeyKind::Backspace, 0};
+      if (key == VK_RETURN || key == VK_TAB)
+        return {KeyKind::Submit, 0};
+
+      const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(g->window, nullptr));
+      const vietime_hook::KeyDecode decoded = vietime_hook::decode_vk(
+          key, event.scanCode, is_down(VK_SHIFT), (GetKeyState(VK_CAPITAL) & 1) != 0, false, layout);
+      if (decoded.kind != vietime_hook::KeyKind::Printable)
+        return {KeyKind::Other, 0};
+      return {KeyKind::Char, decoded.codepoint};
+    }
+
+    bool handle_text(const KBDLLHOOKSTRUCT &event)
+    {
+      KeyPress press = read_key(event);
+
+      if (g->field == Field::Game)
+      {
+        const bool command = (held_modifiers() & (kCtrl | kAlt | kWin)) != 0;
+        switch (g->chat.press(event.vkCode, is_down(static_cast<int>(event.vkCode)), command))
+        {
+        case ChatAction::Play:
+          g->typist.forget();
+          return false;
+        case ChatAction::Cancel:
+          press.kind = KeyKind::Other;
+          break;
+        case ChatAction::Send:
+          press.kind = KeyKind::Submit;
+          break;
+        case ChatAction::Compose:
+          break;
+        }
+      }
+
+      const Reaction reaction = g->typist.press(press, g->field);
+      if (!reaction.edit.empty())
+        send(reaction, event);
+      return reaction.swallow;
+    }
+
+    bool handle_key(const KBDLLHOOKSTRUCT &event, bool down)
+    {
+      if (g_paused)
+        return false;
+
+      const HWND window = GetForegroundWindow();
+      if (window != g->window)
+        inspect_window(window);
+
+      if (handle_hotkey(event.vkCode, down))
+        return true;
+      if (!down || window == nullptr || !g->settings.vietnamese || g->english_app || g->own_window)
+        return false;
+
+      return handle_text(event);
+    }
+
+    LRESULT CALLBACK on_keyboard(int code, WPARAM message, LPARAM param)
+    {
+      const auto &event = *reinterpret_cast<const KBDLLHOOKSTRUCT *>(param);
+      if (code != HC_ACTION || event.dwExtraInfo == kOwnInput)
+        return CallNextHookEx(nullptr, code, message, param);
+
+      const bool swallow = handle_key(event, message == WM_KEYDOWN || message == WM_SYSKEYDOWN);
+      watch_mouse();
+      return swallow ? 1 : CallNextHookEx(nullptr, code, message, param);
+    }
+
+    bool renew_keyboard_hook()
+    {
+      HHOOK fresh = SetWindowsHookExW(WH_KEYBOARD_LL, on_keyboard, GetModuleHandleW(nullptr), 0);
+      if (fresh == nullptr)
+        return false;
+      if (g->keyboard != nullptr)
+        UnhookWindowsHookEx(g->keyboard);
+      g->keyboard = fresh;
+      return true;
+    }
+
+    DWORD WINAPI run(void *param)
+    {
+      std::unique_ptr<Settings> initial(static_cast<Settings *>(param));
+      State state;
+      g = &state;
+      state.settings = *initial;
+      state.typist.configure(state.settings.engine);
+      SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+
+      if (!renew_keyboard_hook())
+        PostMessageW(g_owner, kMsgHookFailed, 0, 0);
+      const UINT_PTR timer = SetTimer(nullptr, 0, kCheckInterval, nullptr);
+
+      MSG message;
+      while (GetMessageW(&message, nullptr, 0, 0) > 0)
+      {
+        if (message.message == kMsgSettings)
+        {
+          std::unique_ptr<Settings> next(reinterpret_cast<Settings *>(message.lParam));
+          g->typist.forget();
+          state.settings = *next;
+          state.typist.configure(state.settings.engine);
+          state.chat.close();
+          state.window = nullptr;
+          watch_mouse();
+        }
+        else if (message.message == WM_TIMER)
+        {
+          renew_keyboard_hook();
+          if (state.window != nullptr && state.window == GetForegroundWindow())
+            inspect_window(state.window);
+        }
+      }
+
+      KillTimer(nullptr, timer);
+      if (state.mouse != nullptr)
+        UnhookWindowsHookEx(state.mouse);
+      if (state.keyboard != nullptr)
+        UnhookWindowsHookEx(state.keyboard);
+      g = nullptr;
+      return 0;
+    }
+  }
+
+  bool start_hook(HWND owner, const Settings &settings)
+  {
+    g_owner = owner;
+    auto initial = std::make_unique<Settings>(settings);
+    g_thread = CreateThread(nullptr, 0, run, initial.get(), 0, &g_thread_id);
+    if (g_thread == nullptr)
+      return false;
+    (void)initial.release();
+    return true;
+  }
+
+  void update_hook(const Settings &settings)
+  {
+    auto next = std::make_unique<Settings>(settings);
+    if (PostThreadMessageW(g_thread_id, kMsgSettings, 0, reinterpret_cast<LPARAM>(next.get())))
+      (void)next.release();
+  }
+
+  void pause_hook(bool paused)
+  {
+    g_paused = paused;
+  }
+
+  void stop_hook()
+  {
+    if (g_thread == nullptr)
+      return;
+    PostThreadMessageW(g_thread_id, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_thread, 2000);
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+  }
+}

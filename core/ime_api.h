@@ -4,7 +4,10 @@
 #ifndef VIETIME_IME_API_H
 #define VIETIME_IME_API_H
 
-#if defined(_WIN32) || defined(__CYGWIN__)
+#if defined(VIETIME_STATIC)
+#define VIETIME_API
+
+#elif defined(_WIN32) || defined(__CYGWIN__)
 #ifdef VIETIME_EXPORTS
 #define VIETIME_API __declspec(dllexport)
 #else

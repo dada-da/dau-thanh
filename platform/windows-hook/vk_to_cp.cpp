@@ -5,7 +5,8 @@
 
 namespace vietime_hook
 {
-  KeyDecode decode_vk(DWORD vk, DWORD scan, bool shift_down, bool caps_on, bool is_modifier_key)
+  KeyDecode decode_vk(DWORD vk, DWORD scan, bool shift_down, bool caps_on, bool is_modifier_key,
+                      HKL layout)
   {
     KeyDecode out;
 
@@ -28,7 +29,6 @@ namespace vietime_hook
 
     constexpr UINT kNoKeyStateChange = 0x04;
 
-    HKL layout = GetKeyboardLayout(0);
     wchar_t buf[8] = {};
 
     int n = ToUnicodeEx(vk, scan, state, buf,
