@@ -19,6 +19,7 @@ namespace vietime
   {
     char key = 0;
     bool was_tone = false;
+    bool inserted = false;
     std::size_t pos = 0;
     std::size_t count = 0;
     char32_t old_chars[2] = {0, 0};
@@ -52,6 +53,9 @@ namespace vietime
   private:
     std::u32string render() const;
     Tone tone_by_input_method(char key) const;
+    bool is_active(const Transform &t) const;
+    bool insert_standalone_horn(char key, bool is_upper);
+    void push_raw(char key, bool is_upper);
 
     std::u32string base_;
     std::vector<int> upper_;

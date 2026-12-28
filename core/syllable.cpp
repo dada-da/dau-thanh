@@ -46,7 +46,7 @@ namespace vietime
       if (initial_last == U'q' && s[i] == U'u') // voi qu se bo qua do q + u khong hop ly -> nucleus empty
         is_qu_or_gi = true;
 
-      if ((initial_last == U'g' && s[i] == U'i') && v - i >= 2) // voi gi thi i van la nguyen am hop le -> nucleus = i
+      if ((i == 1 && initial_last == U'g' && s[i] == U'i') && v - i >= 2) // voi gi thi i van la nguyen am hop le -> nucleus = i
         is_qu_or_gi = true;
 
       if (is_qu_or_gi)
