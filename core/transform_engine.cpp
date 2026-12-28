@@ -117,11 +117,16 @@ namespace vietime
         {U'ư', U'u'},
     };
 
-    bool is_transform(char32_t c)
+    char32_t root_of(char32_t c)
     {
-      auto candidate_key = kTransformTable.find(c);
+      auto it = kTransformTable.find(c);
 
-      return candidate_key != kTransformTable.end();
+      return it != kTransformTable.end() ? it->second : c;
+    }
+
+    bool keeps_plain_u(const std::u32string &initial)
+    {
+      return initial == U"h" || initial == U"th" || initial == U"kh";
     }
 
     bool is_candidate(const char32_t base_char, const ModRule &rule)
@@ -173,33 +178,40 @@ namespace vietime
     {
       for (std::size_t i = 0; i + 1 < v.size(); i++)
       {
-        if (v[i] == U'u' && v[i + 1] == U'o')
-        {
-          base[p.nucleus_start + i] = U'ư';
-          base[p.nucleus_start + i + 1] = U'ơ';
+        if (root_of(v[i]) != U'u' || root_of(v[i + 1]) != U'o' || v[i + 1] == U'ơ')
+          continue;
 
-          mod_result.applied = true;
-          mod_result.old_chars[0] = v[i];
-          mod_result.old_chars[1] = v[i + 1];
-          mod_result.count = 2;
-          mod_result.pos = p.nucleus_start + i;
+        const bool is_open = i == 0 && v.size() == 2 && p.coda.empty();
+        const bool plain_u = v[i] == U'u' && is_open && keeps_plain_u(p.initial);
 
-          return mod_result;
-        }
+        base[p.nucleus_start + i] = plain_u ? U'u' : U'ư';
+        base[p.nucleus_start + i + 1] = U'ơ';
+
+        mod_result.applied = true;
+        mod_result.old_chars[0] = v[i];
+        mod_result.old_chars[1] = U'o';
+        mod_result.count = 2;
+        mod_result.pos = p.nucleus_start + i;
+
+        return mod_result;
       }
     }
 
     for (std::size_t i = v.size(); i > 0; i--)
     {
-      const char32_t c = v[i - 1];
-
-      if (is_transform(c))
-      {
-        return mod_result;
-      }
+      const char32_t current = v[i - 1];
+      const char32_t c = root_of(current);
 
       if (!is_candidate(c, rule))
+      {
+        if (c != current)
+          return mod_result;
+
         continue;
+      }
+
+      if (rule.map(c) == current)
+        return mod_result;
 
       const std::size_t nucleus_index = i - 1;
 
@@ -222,6 +234,17 @@ namespace vietime
     }
 
     return mod_result;
+  }
+
+  void complete_horn_pair(std::u32string &base)
+  {
+    const SyllableParts p = split_syllable(base);
+
+    if (p.nucleus.compare(0, 2, U"uơ") != 0)
+      return;
+
+    if (p.nucleus.size() > 2 || !p.coda.empty())
+      base[p.nucleus_start] = U'ư';
   }
 
   bool is_tone_removal_key(char key, InputMethod method)
