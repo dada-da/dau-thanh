@@ -68,7 +68,7 @@ namespace vietime_win
     };
 
     const Option kOptions[] = {
-        {kIdRestore, L"Tự trả lại từ tiếng Anh", L"data, không ra dât",
+        {kIdRestore, L"Khôi phục phím với từ sai", L"data, không ra dât",
          [](Settings &s) -> bool & { return s.engine.auto_restore; }},
         {kIdHorn, L"Gõ w thành ư", L"nhw thành như", [](Settings &s) -> bool & { return s.engine.standalone_w; }},
         {kIdModern, L"Đặt dấu kiểu mới", L"hoà, không phải hòa",

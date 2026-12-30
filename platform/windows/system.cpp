@@ -197,6 +197,20 @@ namespace vietime_win
     return process_exe(process_id);
   }
 
+  std::string window_path(HWND window)
+  {
+    DWORD process_id = 0;
+    GetWindowThreadProcessId(window, &process_id);
+    return narrow(process_path(process_id));
+  }
+
+  std::string window_type(HWND window)
+  {
+    wchar_t type[256];
+    const int length = GetClassNameW(window, type, static_cast<int>(std::size(type)));
+    return narrow(std::wstring_view(type, static_cast<std::size_t>(std::max(length, 0))));
+  }
+
   std::string window_title(HWND window)
   {
     wchar_t title[256];

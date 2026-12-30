@@ -82,6 +82,14 @@ namespace
     check(!known_game_chat_keys("league of legends.EXE", "").empty(), "ten game khong phan biet hoa thuong");
     check(!known_game_chat_keys("javaw.exe", "Minecraft 1.21").empty(), "Minecraft Java");
     check(known_game_chat_keys("javaw.exe", "IntelliJ").empty(), "ung dung Java khac khong phai game");
+    check(!known_game_chat_keys("D2R.exe", "").empty(), "Diablo II Resurrected");
+    check(looks_like_game({"OsWindow", "", false}), "game chay cua so");
+    check(looks_like_game({"UnityWndClass", "", false}), "game Unity");
+    check(looks_like_game({"La", "D:\\SteamLibrary\\SteamApps\\common\\x\\x.exe", false}), "game Steam");
+    check(looks_like_game({"La", "", true}), "game la chay toan man hinh");
+    check(!looks_like_game({"La", "", false}), "ung dung la");
+    for (const char *type : {"Chrome_WidgetWin_1", "MozillaWindowClass", "PPTFrameClass", "SunAwtFrame", "CASCADIA_HOSTING_WINDOW_CLASS"})
+      check(!looks_like_game({type, "", true}), std::string("toan man hinh khong phai game: ") + type);
     check(known_game_chat_keys("notepad.exe", "").empty(), "Notepad khong phai game");
   }
 }

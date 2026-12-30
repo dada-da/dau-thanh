@@ -34,6 +34,14 @@ namespace vietime_win
     bool open_ = false;
   };
 
+  struct WindowTraits
+  {
+    std::string type;
+    std::string path;
+    bool fullscreen = false;
+  };
+
+  bool looks_like_game(const WindowTraits &window);
   std::vector<unsigned> known_game_chat_keys(const std::string &exe, const std::string &title);
 }
 

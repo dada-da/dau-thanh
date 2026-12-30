@@ -30,6 +30,8 @@ namespace vietime_win
   std::string narrow(std::wstring_view text);
 
   std::string window_exe(HWND window);
+  std::string window_path(HWND window);
+  std::string window_type(HWND window);
   std::string window_title(HWND window);
   bool covers_monitor(HWND window);
   bool runs_exclusive_fullscreen();
