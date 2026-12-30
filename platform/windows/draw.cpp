@@ -104,36 +104,29 @@ namespace vietime_win
                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
   }
 
-  HICON make_mode_icon(bool vietnamese, int size)
+  HICON make_letter_icon(bool vietnamese, int size, COLORREF color)
   {
     Gdiplus::Bitmap bitmap(size, size, PixelFormat32bppARGB);
     {
       Gdiplus::Graphics graphics(&bitmap);
       graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
       graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+      Gdiplus::SolidBrush brush(to_color(color));
 
-      const float s = static_cast<float>(size);
-      Gdiplus::GraphicsPath box;
-      add_round_box(box, 0, 0, s, s, s * 0.2f);
-      Gdiplus::SolidBrush back(to_color(vietnamese ? kStrong : kEnglish));
-      graphics.FillPath(&back, &box);
-
-      Gdiplus::Pen pen(Gdiplus::Color(255, 255, 255), s * 0.14f);
-      Gdiplus::GraphicsPath letter;
+      const float s = static_cast<float>(size) / 16;
       if (vietnamese)
       {
-        const Gdiplus::PointF points[] = {{s * 0.24f, s * 0.22f}, {s * 0.5f, s * 0.78f}, {s * 0.76f, s * 0.22f}};
-        letter.AddLines(points, 3);
+        const Gdiplus::PointF letter[] = {{s, 2 * s}, {4 * s, 2 * s}, {8 * s, 10.5f * s}, {12 * s, 2 * s},
+                                          {15 * s, 2 * s}, {9.4f * s, 14 * s}, {6.6f * s, 14 * s}};
+        graphics.FillPolygon(&brush, letter, 7);
       }
       else
       {
-        const Gdiplus::PointF points[] = {
-            {s * 0.72f, s * 0.24f}, {s * 0.34f, s * 0.24f}, {s * 0.34f, s * 0.76f}, {s * 0.72f, s * 0.76f}};
-        letter.AddLines(points, 4);
-        letter.StartFigure();
-        letter.AddLine(s * 0.34f, s * 0.5f, s * 0.66f, s * 0.5f);
+        const Gdiplus::PointF letter[] = {{3 * s, 2 * s}, {13 * s, 2 * s}, {13 * s, 4.5f * s}, {6 * s, 4.5f * s},
+                                          {6 * s, 6.75f * s}, {12 * s, 6.75f * s}, {12 * s, 9.25f * s}, {6 * s, 9.25f * s},
+                                          {6 * s, 11.5f * s}, {13 * s, 11.5f * s}, {13 * s, 14 * s}, {3 * s, 14 * s}};
+        graphics.FillPolygon(&brush, letter, 12);
       }
-      graphics.DrawPath(&pen, &letter);
     }
     HICON icon = nullptr;
     bitmap.GetHICON(&icon);

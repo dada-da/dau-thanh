@@ -104,7 +104,6 @@ namespace vietime_win
       HFONT bold = nullptr;
       HFONT small_bold = nullptr;
       HFONT large = nullptr;
-      HICON icon = nullptr;
       Section section = Section::None;
       bool all_apps = false;
       bool capturing = false;
@@ -166,7 +165,9 @@ namespace vietime_win
       data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
       data.uCallbackMessage = kMsgTray;
 
-      HICON icon = make_mode_icon(g.settings.vietnamese, std::max(16, GetSystemMetrics(SM_CXSMICON)));
+      const COLORREF color = taskbar_is_light() ? (g.settings.vietnamese ? kInk : kEnglish)
+                                                : (g.settings.vietnamese ? kWhite : kEnglishOnDark);
+      HICON icon = make_letter_icon(g.settings.vietnamese, std::max(16, GetSystemMetrics(SM_CXSMICON)), color);
       data.hIcon = icon;
       const std::wstring tip = std::wstring(g.settings.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
                                (g.settings.engine.vni ? L"VNI" : L"Telex") + L"\nĐổi: " +
@@ -178,10 +179,7 @@ namespace vietime_win
       if (!g.tray_added)
         SetTimer(g.window, kTrayTimer, 2000, nullptr);
 
-      SendMessageW(g.window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
-      if (g.icon != nullptr)
-        DestroyIcon(g.icon);
-      g.icon = icon;
+      DestroyIcon(icon);
     }
 
     void remove_tray()
@@ -970,7 +968,7 @@ namespace vietime_win
       GetClientRect(window, &area);
       fill(dc, area, kInk);
       const int size = px(30);
-      HICON icon = make_mode_icon(g.settings.vietnamese, size);
+      HICON icon = make_letter_icon(g.settings.vietnamese, size, g.settings.vietnamese ? kWhite : kEnglishOnDark);
       DrawIconEx(dc, px(11), (area.bottom - size) / 2, icon, size, size, 0, nullptr, DI_NORMAL);
       DestroyIcon(icon);
       RECT label = area;
@@ -1030,6 +1028,10 @@ namespace vietime_win
         layout();
         return 0;
       }
+      case WM_SETTINGCHANGE:
+        if (lparam != 0 && lstrcmpW(reinterpret_cast<const wchar_t *>(lparam), L"ImmersiveColorSet") == 0)
+          update_tray();
+        break;
       case WM_ACTIVATE:
         if (LOWORD(wparam) == WA_INACTIVE)
           end_capture();

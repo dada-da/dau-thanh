@@ -342,6 +342,15 @@ namespace vietime_win
     RegCloseKey(key);
   }
 
+  bool taskbar_is_light()
+  {
+    DWORD light = 0;
+    DWORD size = sizeof light;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return light != 0;
+  }
+
   bool is_elevated()
   {
     HANDLE token = nullptr;
