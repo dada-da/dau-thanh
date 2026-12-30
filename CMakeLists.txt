@@ -119,11 +119,17 @@ add_executable(api_tests
   tests/test_repeat_vowel.cpp
   platform/windows-hook/diff_apply.cpp
   tests/test_hook_apply.cpp
+  platform/windows/typist.cpp
+  platform/windows/game_chat.cpp
+  platform/windows/settings.cpp
+  tests/test_typist.cpp
+  tests/test_windows_settings.cpp
 )
 target_link_libraries(api_tests PRIVATE vietime)
 target_include_directories(api_tests PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"
-  "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook"
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows")
 add_test(NAME api COMMAND api_tests)
 
 add_executable(type_sentence tests/type_sentence.c)
@@ -142,14 +148,34 @@ endif()
 set_tests_properties(fuzz PROPERTIES TIMEOUT 300)
 
 if(WIN32)
-  add_executable(vietime_hook
-    platform/windows-hook/bridge.cpp
+  enable_language(RC)
+
+  add_library(vietime_static STATIC core/ime_api.cpp)
+  target_include_directories(vietime_static PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
+  target_compile_definitions(vietime_static PUBLIC VIETIME_STATIC)
+  target_link_libraries(vietime_static PUBLIC ime_core)
+
+  add_executable(viet-ime WIN32
+    platform/windows/main.cpp
+    platform/windows/panel.cpp
+    platform/windows/draw.cpp
+    platform/windows/hook.cpp
+    platform/windows/system.cpp
+    platform/windows/typist.cpp
+    platform/windows/game_chat.cpp
+    platform/windows/settings.cpp
+    platform/windows/app.rc
     platform/windows-hook/vk_to_cp.cpp
     platform/windows-hook/diff_apply.cpp
   )
-  target_link_libraries(vietime_hook PRIVATE vietime user32)
-  target_include_directories(vietime_hook PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/core")
+  target_include_directories(viet-ime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
+  target_compile_definitions(viet-ime PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00)
+  target_link_libraries(viet-ime PRIVATE
+    vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32)
+  if(MINGW)
+    target_link_options(viet-ime PRIVATE -static $<$<CONFIG:Release>:-s>)
+  endif()
 
   add_executable(test_decode
     tests/check.cpp
@@ -170,15 +196,15 @@ target_link_libraries(type_keys PRIVATE vietime)
 set(vietime_targets
   ime_core vietime ime ime_tests api_tests type_sentence fuzz_keys type_keys)
 if(WIN32)
-  list(APPEND vietime_targets vietime_hook test_decode)
+  list(APPEND vietime_targets vietime_static viet-ime test_decode)
 endif()
 foreach(t ${vietime_targets})
   if(MSVC)
     target_compile_options(${t} PRIVATE /W4 /utf-8 $<$<CONFIG:Debug>:/WX>)
   else()
     target_compile_options(${t} PRIVATE
-      -Wall -Wextra -Wshadow
-      $<$<CONFIG:Debug>:-Werror>)
+      $<$<COMPILE_LANGUAGE:C,CXX>:-Wall;-Wextra;-Wshadow>
+      $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Debug>>:-Werror>)
 
     if(NOT MINGW AND NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
       target_compile_options(${t} PRIVATE

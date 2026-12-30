@@ -53,3 +53,23 @@ Phần mềm này xử lý mọi phím bạn gõ. Vì vậy:
 
 Toàn bộ mã nguồn công khai để bạn tự kiểm chứng những điều trên.
 Mỗi bản phát hành đều kèm checksum SHA-256.
+
+## Dùng thử trên Windows
+
+Cần Windows 10 trở lên, bản 64-bit. Bộ gõ là một file `viet-ime.exe`,
+không cần cài đặt và không cần quyền quản trị.
+
+- Bấm trái vào biểu tượng V/E ở khay để đổi Anh/Việt, bấm đúp để mở bảng
+  điều khiển, bấm phải để mở menu.
+- Cài đặt nằm trong `viet-ime.ini` cạnh file exe. Nếu thư mục đó không ghi
+  được thì nằm trong `%APPDATA%\viet-ime`.
+- Trong game, bộ gõ chỉ bỏ dấu khi ô chat đang mở. Game chưa có sẵn thì thêm
+  ở "Loại trừ ứng dụng" rồi chọn phím mở chat.
+- Để gỡ: tắt "Khởi động cùng Windows", bấm "Kết thúc" rồi xoá file.
+
+Build bằng MSYS2 UCRT64 hoặc MinGW-w64:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target viet-ime
+```

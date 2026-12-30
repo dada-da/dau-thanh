@@ -24,7 +24,7 @@ namespace
   void expect_printable(DWORD vk, bool shift, bool caps, uint32_t cp,
                         const std::string &name)
   {
-    KeyDecode d = decode_vk(vk, 0, shift, caps, false);
+    KeyDecode d = decode_vk(vk, 0, shift, caps, false, GetKeyboardLayout(0));
     check_eq<int>(static_cast<int>(d.kind),
                   static_cast<int>(KeyKind::Printable),
                   (name + ": la Printable").c_str());
@@ -34,7 +34,7 @@ namespace
   void expect_passthrough(DWORD vk, bool shift, bool caps,
                           const std::string &name)
   {
-    KeyDecode d = decode_vk(vk, 0, shift, caps, false);
+    KeyDecode d = decode_vk(vk, 0, shift, caps, false, GetKeyboardLayout(0));
     check_eq<int>(static_cast<int>(d.kind),
                   static_cast<int>(KeyKind::PassThrough),
                   (name + ": la PassThrough").c_str());
@@ -43,7 +43,7 @@ namespace
   void expect_backspace(DWORD vk, bool shift, bool caps,
                         const std::string &name)
   {
-    KeyDecode d = decode_vk(vk, 0, shift, caps, false);
+    KeyDecode d = decode_vk(vk, 0, shift, caps, false, GetKeyboardLayout(0));
     check_eq<int>(static_cast<int>(d.kind),
                   static_cast<int>(KeyKind::BackSpace),
                   (name + ": la BackSpace").c_str());
