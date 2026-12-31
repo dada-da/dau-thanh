@@ -9,6 +9,7 @@ namespace vietime
   bool is_upper_ascii(char c);
   char to_lower_ascii(char c);
   char32_t to_upper_viet(char32_t c);
+  char32_t to_lower_viet(char32_t c);
 }
 
 #endif

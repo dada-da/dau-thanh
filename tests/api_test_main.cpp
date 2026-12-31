@@ -17,6 +17,7 @@ void test_api_contract();
 void test_repeat_vowel();
 void test_hook_apply();
 void test_typist();
+void test_macros();
 void test_windows_settings();
 
 int main(void)
@@ -26,6 +27,7 @@ int main(void)
   test_repeat_vowel();
   test_hook_apply();
   test_typist();
+  test_macros();
   test_windows_settings();
 
   std::cout << "\n"

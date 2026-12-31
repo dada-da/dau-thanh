@@ -65,6 +65,8 @@ không cần cài đặt và không cần quyền quản trị.
   được thì nằm trong `%APPDATA%\viet-ime`.
 - Trong game, bộ gõ chỉ bỏ dấu khi ô chat đang mở. Game chưa có sẵn thì thêm
   ở "Loại trừ ứng dụng" rồi chọn phím mở chat.
+- Gõ tắt: "Nâng cao", rồi "Bảng gõ tắt". Nhập được file gõ tắt của UniKey.
+  Bảng lưu ở `viet-ime-macro.txt`, cùng định dạng với UniKey.
 - Để gỡ: tắt "Khởi động cùng Windows", bấm "Kết thúc" rồi xoá file.
 
 Build bằng MSYS2 UCRT64 hoặc MinGW-w64:

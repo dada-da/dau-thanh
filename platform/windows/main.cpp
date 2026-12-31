@@ -3,6 +3,7 @@
 
 #include "draw.h"
 #include "hook.h"
+#include "macro_window.h"
 #include "panel.h"
 
 using namespace vietime_win;
@@ -44,6 +45,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 {
   Settings settings;
   const bool found = load_settings(settings);
+  load_macros(settings);
   if (settings.run_as_admin && !is_elevated() && FindWindowW(kPanelClass, nullptr) == nullptr && relaunch_as_admin())
     return 0;
 
@@ -66,7 +68,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0)
   {
-    if (IsDialogMessageW(panel, &message))
+    if (IsDialogMessageW(panel, &message) || is_macro_window_message(message))
       continue;
     TranslateMessage(&message);
     DispatchMessageW(&message);

@@ -122,7 +122,11 @@ add_executable(api_tests
   platform/windows/typist.cpp
   platform/windows/game_chat.cpp
   platform/windows/settings.cpp
+  platform/windows/macros.cpp
+  core/utf8.cpp
+  core/case_map.cpp
   tests/test_typist.cpp
+  tests/test_macros.cpp
   tests/test_windows_settings.cpp
 )
 target_link_libraries(api_tests PRIVATE vietime)
@@ -164,6 +168,8 @@ if(WIN32)
     platform/windows/typist.cpp
     platform/windows/game_chat.cpp
     platform/windows/settings.cpp
+    platform/windows/macros.cpp
+    platform/windows/macro_window.cpp
     platform/windows/app.rc
     platform/windows-hook/vk_to_cp.cpp
     platform/windows-hook/diff_apply.cpp
@@ -172,7 +178,7 @@ if(WIN32)
     "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
   target_compile_definitions(viet-ime PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00)
   target_link_libraries(viet-ime PRIVATE
-    vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32)
+    vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32 comdlg32)
   if(MINGW)
     target_link_options(viet-ime PRIVATE -static $<$<CONFIG:Release>:-s>)
   endif()

@@ -15,6 +15,7 @@ namespace vietime_win
   namespace
   {
     constexpr wchar_t kSettingsName[] = L"viet-ime.ini";
+    constexpr wchar_t kMacrosName[] = L"viet-ime-macro.txt";
     constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     constexpr wchar_t kRunValue[] = L"viet-ime";
 
@@ -38,20 +39,20 @@ namespace vietime_win
       return path.substr(path.find_last_of(L"\\/") + 1);
     }
 
-    std::wstring portable_settings_path()
+    std::wstring portable_path(const wchar_t *name)
     {
       const std::wstring path = own_path();
-      return path.substr(0, path.find_last_of(L"\\/") + 1) + kSettingsName;
+      return path.substr(0, path.find_last_of(L"\\/") + 1) + name;
     }
 
-    std::wstring user_settings_path()
+    std::wstring user_path(const wchar_t *name)
     {
       wchar_t folder[MAX_PATH] = {};
       if (FAILED(SHGetFolderPathW(nullptr, CSIDL_APPDATA | CSIDL_FLAG_CREATE, nullptr, 0, folder)))
         return L"";
       const std::wstring own = std::wstring(folder) + L"\\viet-ime";
       CreateDirectoryW(own.c_str(), nullptr);
-      return own + L"\\" + kSettingsName;
+      return own + L"\\" + name;
     }
 
     bool read_file(const std::wstring &path, std::string &text)
@@ -306,7 +307,7 @@ namespace vietime_win
 
   bool load_settings(Settings &settings)
   {
-    for (const std::wstring &path : {portable_settings_path(), user_settings_path()})
+    for (const std::wstring &path : {portable_path(kSettingsName), user_path(kSettingsName)})
     {
       std::string text;
       if (!path.empty() && read_file(path, text) && !text.empty())
@@ -321,7 +322,45 @@ namespace vietime_win
   bool save_settings(const Settings &settings)
   {
     const std::string text = to_text(settings);
-    return replace_file(portable_settings_path(), text) || replace_file(user_settings_path(), text);
+    return replace_file(portable_path(kSettingsName), text) || replace_file(user_path(kSettingsName), text);
+  }
+
+  MacroFile read_macro_file(const std::wstring &path)
+  {
+    MacroFile file;
+    std::string text;
+    if (!read_file(path, text))
+    {
+      file.problem = "Không đọc được file.";
+      return file;
+    }
+    if (text.substr(0, 2) == "\xFF\xFE")
+    {
+      std::wstring wide((text.size() - 2) / sizeof(wchar_t), L'\0');
+      CopyMemory(wide.data(), text.data() + 2, wide.size() * sizeof(wchar_t));
+      text = narrow(wide);
+    }
+    return macros_from_text(text);
+  }
+
+  void load_macros(Settings &settings)
+  {
+    for (const std::wstring &path : {portable_path(kMacrosName), user_path(kMacrosName)})
+    {
+      if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        continue;
+      const MacroFile file = read_macro_file(path);
+      if (!file.problem.empty() || file.skipped > 0)
+        CopyFileW(path.c_str(), (path + L".bak").c_str(), FALSE);
+      settings.macros = file.macros;
+      return;
+    }
+  }
+
+  bool save_macros(const Settings &settings)
+  {
+    const std::string text = macros_to_text(settings.macros);
+    return replace_file(portable_path(kMacrosName), text) || replace_file(user_path(kMacrosName), text);
   }
 
   void set_start_with_windows(bool enabled)

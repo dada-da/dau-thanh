@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "game_chat.h"
+#include "macro_window.h"
 #include "typist.h"
 #include "vk_to_cp.h"
 
@@ -137,6 +138,21 @@ namespace vietime_win
       return false;
     }
 
+    MacroTable active_macros()
+    {
+      return g->settings.use_macros ? MacroTable(g->settings.macros) : MacroTable();
+    }
+
+    void configure_typists()
+    {
+      const MacroTable macros = active_macros();
+      for (Typist *typist : {g->typist.get(), g->parked.get()})
+      {
+        typist->configure(g->settings.engine, macros);
+        typist->set_vietnamese(g->settings.vietnamese);
+      }
+    }
+
     void forget_all()
     {
       g->typist->forget();
@@ -173,9 +189,15 @@ namespace vietime_win
 
       DWORD process_id = 0;
       GetWindowThreadProcessId(window, &process_id);
-      g->own_window = process_id == GetCurrentProcessId();
-      if (g->own_window)
+      const bool ours = process_id == GetCurrentProcessId();
+      const bool in_macro_window = ours && window_type(window) == narrow(kMacroWindowClass);
+      g->own_window = ours && !in_macro_window;
+      g->typist->allow_macros(!in_macro_window);
+      if (ours)
+      {
+        g->english_app = false;
         return;
+      }
 
       const std::string exe = window_exe(window);
       const AppRule *rule = find_rule(g->settings, exe);
@@ -246,6 +268,8 @@ namespace vietime_win
     {
       forget_all();
       g->settings.vietnamese = !g->settings.vietnamese;
+      g->typist->set_vietnamese(g->settings.vietnamese);
+      g->parked->set_vietnamese(g->settings.vietnamese);
       PostMessageW(g_owner, kMsgModeChanged, g->settings.vietnamese, 0);
     }
 
@@ -368,7 +392,10 @@ namespace vietime_win
 
       if (handle_hotkey(event.vkCode, down))
         return true;
-      if (!down || window == nullptr || !g->settings.vietnamese || g->english_app || g->own_window)
+      if (!down || window == nullptr || g->english_app || g->own_window)
+        return false;
+      const bool expands_in_english = g->settings.use_macros && g->settings.macros_in_english && g->field != Field::Game;
+      if (!g->settings.vietnamese && !expands_in_english)
         return false;
 
       return handle_text(event);
@@ -402,8 +429,7 @@ namespace vietime_win
       State state;
       g = &state;
       state.settings = *initial;
-      state.typist->configure(state.settings.engine);
-      state.parked->configure(state.settings.engine);
+      configure_typists();
       SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 
       if (!renew_keyboard_hook())
@@ -418,8 +444,7 @@ namespace vietime_win
           std::unique_ptr<Settings> next(reinterpret_cast<Settings *>(message.lParam));
           forget_all();
           state.settings = *next;
-          state.typist->configure(state.settings.engine);
-          state.parked->configure(state.settings.engine);
+          configure_typists();
           state.chat.close();
           state.window = nullptr;
           watch_mouse();
