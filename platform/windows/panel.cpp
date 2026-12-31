@@ -186,9 +186,10 @@ namespace vietime_win
       data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
       data.uCallbackMessage = kMsgTray;
 
-      const COLORREF color = taskbar_is_light() ? (g.vietnamese ? kInk : kEnglish)
+      const bool light = taskbar_is_light();
+      const COLORREF color = light ? (g.vietnamese ? kInk : kEnglish)
                                                 : (g.vietnamese ? kWhite : kEnglishOnDark);
-      HICON icon = make_letter_icon(g.vietnamese, tray_icon_size(), color);
+      HICON icon = make_letter_icon(g.vietnamese, tray_icon_size(), color, light ? kTrack : kDarkTaskbar);
       data.hIcon = icon;
       const std::wstring tip = std::wstring(g.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
                                (g.settings.engine.vni ? L"VNI" : L"Telex") + L"\nĐổi: " +
@@ -1024,7 +1025,7 @@ namespace vietime_win
       GetClientRect(window, &area);
       fill(dc, area, kInk);
       const int size = px(30);
-      HICON icon = make_letter_icon(g.vietnamese, size, g.vietnamese ? kWhite : kEnglishOnDark);
+      HICON icon = make_letter_icon(g.vietnamese, size, g.vietnamese ? kWhite : kEnglishOnDark, kInk);
       DrawIconEx(dc, px(11), (area.bottom - size) / 2, icon, size, size, 0, nullptr, DI_NORMAL);
       DestroyIcon(icon);
       RECT label = area;
