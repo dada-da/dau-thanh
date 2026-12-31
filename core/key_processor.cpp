@@ -4,7 +4,9 @@
 #include <cstring>
 #include <cassert>
 #include <string>
+#include <string_view>
 #include <algorithm>
+#include <iterator>
 
 #include "key_processor.h"
 #include "transform_engine.h"
@@ -39,7 +41,7 @@ namespace vietime
     if (is_digit_run(key))
       make_literal();
 
-    bool is_pass_through = literal_;
+    bool is_pass_through = literal_ || (auto_restore_ && !can_become_syllable(base_));
 
     if (is_modifier_block_key(key, method_) && block_modified_pos_.has_value())
       is_pass_through = true;
@@ -200,10 +202,12 @@ namespace vietime
 
   bool KeyProcessor::insert_standalone_horn(char key, bool is_upper)
   {
-    if (!standalone_w_ || method_ != METHOD_TELEX || key != 'w')
+    if (method_ != METHOD_TELEX || key != 'w')
       return false;
 
-    if (std::any_of(base_.begin(), base_.end(), is_vowel))
+    static constexpr std::u32string_view kSafeInitials[] = {U"ch", U"đ", U"gi", U"kh", U"ng", U"nh", U"ph", U"th", U"tr"};
+    const bool is_safe = std::find(std::begin(kSafeInitials), std::end(kSafeInitials), base_) != std::end(kSafeInitials);
+    if (!is_safe && (!standalone_w_ || std::any_of(base_.begin(), base_.end(), is_vowel)))
       return false;
 
     Transform t;

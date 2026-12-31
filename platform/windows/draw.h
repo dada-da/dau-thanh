@@ -13,6 +13,7 @@ namespace vietime_win
   constexpr COLORREF kStrong = RGB(0x1F, 0x1F, 0x1F);
   constexpr COLORREF kQuiet = RGB(0x5A, 0x5A, 0x5A);
   constexpr COLORREF kEnglish = RGB(0x6B, 0x6B, 0x6B);
+  constexpr COLORREF kEnglishOnDark = RGB(0xB8, 0xB8, 0xB8);
   constexpr COLORREF kTrack = RGB(0xE6, 0xE6, 0xE6);
   constexpr COLORREF kFooter = RGB(0xF3, 0xF3, 0xF3);
   constexpr COLORREF kPressed = RGB(0xDE, 0xDE, 0xDE);
@@ -29,7 +30,7 @@ namespace vietime_win
   int text_width(HDC dc, const std::wstring &content, HFONT font);
 
   HFONT make_font(int pixels, bool bold);
-  HICON make_mode_icon(bool vietnamese, int size);
+  HICON make_letter_icon(bool vietnamese, int size, COLORREF color);
 }
 
 #endif

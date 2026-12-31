@@ -43,6 +43,8 @@ namespace vietime_win
   bool save_settings(const Settings &settings);
   void set_start_with_windows(bool enabled);
 
+  bool taskbar_is_light();
+
   bool is_elevated();
   bool relaunch_as_admin();
 }

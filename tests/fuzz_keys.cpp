@@ -441,6 +441,7 @@ int main(int argc, char **argv)
     seed = static_cast<uint32_t>(std::strtoul(argv[1], nullptr, 10));
   if (argc > 2)
     iterations = std::strtol(argv[2], nullptr, 10);
+  const bool timed = std::getenv("FUZZ_NO_TIMING") == nullptr;
 
   // In seed TRƯỚC vòng lặp. Crash nghĩa là không bao giờ tới được dòng
   // in ở cuối, và một fuzzer không replay được crash của chính nó thì
@@ -490,7 +491,7 @@ int main(int argc, char **argv)
       const auto t1 = std::chrono::steady_clock::now();
       const double us =
           std::chrono::duration<double, std::micro>(t1 - t0).count();
-      if (us > 50000.0)
+      if (timed && us > 50000.0)
       { // 50 ms cho một phím là treo
         rep.fail(10, "phím " + std::to_string(raw_key) +
                          " mất " + std::to_string(us) + " us");

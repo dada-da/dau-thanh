@@ -131,7 +131,7 @@ jobs:
           $VG ./build-vg/api_tests
           $VG ./build-vg/type_sentence
           # fuzz chậm ~30x dưới valgrind, nên rút số lượt.
-          $VG ./build-vg/fuzz_keys 1 2000
+          FUZZ_NO_TIMING=1 $VG ./build-vg/fuzz_keys 1 2000
 
   # =================================================================
   # 4. Coverage - ngưỡng 80% chỉ tính core/, không tính tests/.
