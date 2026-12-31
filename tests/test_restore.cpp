@@ -61,7 +61,7 @@ void test_restore()
                {"vieejtk<", "việt"}, {"vieejtk", "việtk"}, {"nghieengx", "nghiễng"}, {"thuongwf", "thường"},
                {"khuyeens", "khuyến"}, {"quoocs", "quốc"}, {"gieengs", "giếng"},
                {"giwx", "giữ"}, {"gixw", "giữ"}, {"Giwx", "Giữ"}, {"giwax", "giữa"}, {"giwowngf", "giường"},
-               {"giww", "giw"}, {"giwx<", "gi"}, {"ddangwj", "đặng"}, {"nhw", "nhw"}, {"ddawks", "đắk"}},
+               {"giww", "giw"}, {"giwx<", "gĩ"}, {"giuwx<", "gĩ"}, {"ddangwj", "đặng"}, {"nhw", "nhw"}, {"ddawks", "đắk"}},
               METHOD_TELEX);
   check_shown({{"vie65t", "việt"}, {"thuong72", "thường"}, {"win10", "win10"}, {"class1", "class1"}}, METHOD_VNI);
 
