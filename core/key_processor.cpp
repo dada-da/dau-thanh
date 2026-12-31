@@ -4,7 +4,9 @@
 #include <cstring>
 #include <cassert>
 #include <string>
+#include <string_view>
 #include <algorithm>
+#include <iterator>
 
 #include "key_processor.h"
 #include "transform_engine.h"
@@ -203,8 +205,9 @@ namespace vietime
     if (method_ != METHOD_TELEX || key != 'w')
       return false;
 
-    const bool after_gi = base_ == U"gi";
-    if (!after_gi && (!standalone_w_ || std::any_of(base_.begin(), base_.end(), is_vowel)))
+    static constexpr std::u32string_view kSafeInitials[] = {U"ch", U"đ", U"gi", U"kh", U"ng", U"nh", U"ph", U"th", U"tr"};
+    const bool is_safe = std::find(std::begin(kSafeInitials), std::end(kSafeInitials), base_) != std::end(kSafeInitials);
+    if (!is_safe && (!standalone_w_ || std::any_of(base_.begin(), base_.end(), is_vowel)))
       return false;
 
     Transform t;

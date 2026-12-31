@@ -61,7 +61,9 @@ void test_restore()
                {"vieejtk<", "việt"}, {"vieejtk", "việtk"}, {"nghieengx", "nghiễng"}, {"thuongwf", "thường"},
                {"khuyeens", "khuyến"}, {"quoocs", "quốc"}, {"gieengs", "giếng"},
                {"giwx", "giữ"}, {"gixw", "giữ"}, {"Giwx", "Giữ"}, {"giwax", "giữa"}, {"giwowngf", "giường"},
-               {"giww", "giw"}, {"giwx<", "gĩ"}, {"giuwx<", "gĩ"}, {"ddangwj", "đặng"}, {"nhw", "nhw"}, {"ddawks", "đắk"}},
+               {"giww", "giw"}, {"giwx<", "gĩ"}, {"giuwx<", "gĩ"}, {"ddangwj", "đặng"}, {"nhwng", "nhưng"}, {"trwowngf", "trường"}, {"ngwowif", "người"},
+               {"ddwowcj", "được"}, {"thwowng", "thương"}, {"chwa", "chưa"}, {"khwr", "khử"}, {"phwowng", "phương"},
+               {"nhww", "nhw"}, {"w", "w"}, {"tw", "tw"}, {"swim", "swim"}, {"two", "two"}, {"ddawks", "đắk"}},
               METHOD_TELEX);
   check_shown({{"vie65t", "việt"}, {"thuong72", "thường"}, {"win10", "win10"}, {"class1", "class1"}}, METHOD_VNI);
 
