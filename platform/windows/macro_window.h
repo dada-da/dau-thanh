@@ -8,7 +8,7 @@
 
 namespace vietime_win
 {
-  constexpr wchar_t kMacroWindowClass[] = L"VietImeMacros";
+  constexpr wchar_t kMacroWindowClass[] = L"DauThanhMacros";
 
   void show_macro_window(HINSTANCE instance, HWND owner, UINT dpi, Settings &settings, void (*changed)(bool edited));
   void show_macro_problem(const std::string &problem);

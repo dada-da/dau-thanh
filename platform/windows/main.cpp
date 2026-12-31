@@ -10,7 +10,7 @@ using namespace vietime_win;
 
 namespace
 {
-  constexpr wchar_t kInstanceName[] = L"Local\\viet-ime";
+  constexpr wchar_t kInstanceName[] = L"Local\\DauThanh";
 
   bool show_existing_panel()
   {
@@ -57,13 +57,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
   HWND panel = create_panel(instance, settings, found);
   if (panel == nullptr || !start_hook(panel, settings))
   {
-    MessageBoxW(nullptr, L"Không mở được bộ gõ.", L"viet-ime", MB_ICONERROR);
+    MessageBoxW(nullptr, L"Không mở được bộ gõ.", kAppName, MB_ICONERROR);
     return 1;
   }
   set_start_with_windows(settings.start_with_windows);
 
   if (!found || settings.show_panel || !keyboard_conflict().empty())
     show_panel(panel);
+  if (!found)
+    ask_start_with_windows();
 
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0)

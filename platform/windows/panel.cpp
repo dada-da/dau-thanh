@@ -99,7 +99,7 @@ namespace vietime_win
     constexpr int kModeWidth = 170;
     constexpr UINT_PTR kToastTimer = 1;
     constexpr UINT_PTR kTrayTimer = 2;
-    constexpr wchar_t kToastClass[] = L"VietImeToast";
+    constexpr wchar_t kToastClass[] = L"DauThanhToast";
 
     struct Panel
     {
@@ -191,7 +191,7 @@ namespace vietime_win
                                                 : (g.vietnamese ? kWhite : kEnglishOnDark);
       HICON icon = make_letter_icon(g.vietnamese, tray_icon_size(), color, light ? kTrack : kDarkTaskbar);
       data.hIcon = icon;
-      const std::wstring tip = std::wstring(g.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
+      const std::wstring tip = std::wstring(kAppName) + L": " + (g.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
                                (g.settings.engine.vni ? L"VNI" : L"Telex") + L"\nĐổi: " +
                                spaced(hotkey_name(g.settings.hotkey));
       lstrcpynW(data.szTip, tip.c_str(), static_cast<int>(std::size(data.szTip)));
@@ -1161,7 +1161,7 @@ namespace vietime_win
     g.settings = settings;
     g.vietnamese = settings.vietnamese;
     g.taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
-    g.window = CreateWindowExW(0, kPanelClass, L"Bảng điều khiển", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0,
+    g.window = CreateWindowExW(0, kPanelClass, kAppName, WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0,
                                400, 300, nullptr, nullptr, instance, nullptr);
     if (g.window == nullptr)
       return nullptr;
@@ -1179,6 +1179,16 @@ namespace vietime_win
     refresh_controls();
     update_tray();
     return g.window;
+  }
+
+  void ask_start_with_windows()
+  {
+    const int answer = MessageBoxW(
+        g.window, L"Tự mở Dấu Thanh mỗi khi bật máy?\n\nĐổi lại lúc nào cũng được trong \"Nâng cao\".", kAppName,
+        MB_YESNO | MB_ICONQUESTION);
+    g.settings.start_with_windows = answer == IDYES;
+    set_start_with_windows(g.settings.start_with_windows);
+    settings_changed();
   }
 
   void show_panel(HWND panel)
