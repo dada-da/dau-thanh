@@ -200,10 +200,11 @@ namespace vietime
 
   bool KeyProcessor::insert_standalone_horn(char key, bool is_upper)
   {
-    if (!standalone_w_ || method_ != METHOD_TELEX || key != 'w')
+    if (method_ != METHOD_TELEX || key != 'w')
       return false;
 
-    if (std::any_of(base_.begin(), base_.end(), is_vowel))
+    const bool after_gi = base_ == U"gi";
+    if (!after_gi && (!standalone_w_ || std::any_of(base_.begin(), base_.end(), is_vowel)))
       return false;
 
     Transform t;
