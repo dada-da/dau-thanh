@@ -954,6 +954,12 @@ namespace vietime_win
         fill(dc, {0, px(g.section_top), area.right, px(g.section_top) + 1}, kPressed);
     }
 
+    BOOL CALLBACK set_child_font(HWND child, LPARAM font)
+    {
+      SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), TRUE);
+      return TRUE;
+    }
+
     void replace_fonts()
     {
       const struct
@@ -968,10 +974,7 @@ namespace vietime_win
           DeleteObject(*wanted.font);
         *wanted.font = make_font(px(wanted.size), wanted.bold);
       }
-      EnumChildWindows(
-          g.window, [](HWND child, LPARAM font) -> BOOL
-          { SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), TRUE); return TRUE; },
-          reinterpret_cast<LPARAM>(g.font));
+      EnumChildWindows(g.window, set_child_font, reinterpret_cast<LPARAM>(g.font));
       for (int id : {kIdMethod, kIdAdd})
       {
         SendMessageW(item(id), CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), px(34));

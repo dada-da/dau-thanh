@@ -181,9 +181,9 @@ if(WIN32)
   target_include_directories(dauthanh PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
   set_target_properties(dauthanh PROPERTIES OUTPUT_NAME DauThanh)
-  target_compile_definitions(dauthanh PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00)
+  target_compile_definitions(dauthanh PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0601)
   target_link_libraries(dauthanh PRIVATE
-    vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32 comdlg32)
+    vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32 comdlg32 uxtheme)
   if(MINGW)
     target_link_options(dauthanh PRIVATE -static $<$<CONFIG:Release>:-s>)
   endif()

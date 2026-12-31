@@ -10,8 +10,9 @@ macOS và Linux sẽ làm sau.
 
 ## Dùng trên Windows
 
-Cần Windows 10 trở lên, bản 64-bit. Bộ gõ là một file `DauThanh.exe`,
-không cần cài đặt và không cần quyền quản trị.
+Cần Windows 7 SP1 trở lên. Bộ gõ là một file, không cần cài đặt và không cần
+quyền quản trị: `DauThanh.exe` cho máy 64-bit, `DauThanh-32bit.exe` cho máy
+32-bit.
 
 - Bấm trái vào biểu tượng V/E ở khay để đổi Anh/Việt, bấm đúp để mở bảng
   điều khiển, bấm phải để mở menu.
@@ -25,7 +26,8 @@ không cần cài đặt và không cần quyền quản trị.
   Bảng lưu ở `DauThanh-macro.txt`, cùng định dạng với UniKey.
 - Để gỡ: tắt "Khởi động cùng Windows" trong "Nâng cao", bấm "Kết thúc" rồi xoá file.
 
-Build bằng MSYS2 UCRT64 hoặc MinGW-w64:
+Build bằng MSYS2 UCRT64 hoặc MinGW-w64. Muốn chạy được trên Windows 7 thì
+dùng MinGW-w64 với MSVCRT, như trong `.github/workflows/release.yml`:
 
 ```
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
