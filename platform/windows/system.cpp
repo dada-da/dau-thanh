@@ -6,6 +6,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
+#include <uxtheme.h>
 
 #include <algorithm>
 #include <iterator>
@@ -152,26 +153,28 @@ namespace vietime_win
       return narrow(name);
     }
 
+    struct ContentSearch
+    {
+      DWORD host;
+      HWND found;
+    };
+
+    BOOL CALLBACK find_content(HWND child, LPARAM param)
+    {
+      auto *search = reinterpret_cast<ContentSearch *>(param);
+      DWORD process_id = 0;
+      GetWindowThreadProcessId(child, &process_id);
+      if (process_id == search->host)
+        return TRUE;
+      search->found = child;
+      return FALSE;
+    }
+
     HWND content_window(HWND window)
     {
-      struct Search
-      {
-        DWORD host;
-        HWND found;
-      };
-      Search search = {0, nullptr};
+      ContentSearch search = {0, nullptr};
       GetWindowThreadProcessId(window, &search.host);
-      EnumChildWindows(
-          window, [](HWND child, LPARAM param) -> BOOL
-          {
-            auto *s = reinterpret_cast<Search *>(param);
-            DWORD process_id = 0;
-            GetWindowThreadProcessId(child, &process_id);
-            if (process_id == s->host)
-              return TRUE;
-            s->found = child;
-            return FALSE; },
-          reinterpret_cast<LPARAM>(&search));
+      EnumChildWindows(window, find_content, reinterpret_cast<LPARAM>(&search));
       return search.found != nullptr ? search.found : window;
     }
   }
@@ -255,39 +258,42 @@ namespace vietime_win
     return SUCCEEDED(SHQueryUserNotificationState(&state)) && state == QUNS_RUNNING_D3D_FULL_SCREEN;
   }
 
+  namespace
+  {
+    BOOL CALLBACK add_running_app(HWND window, LPARAM param)
+    {
+      auto &list = *reinterpret_cast<std::vector<RunningApp> *>(param);
+      if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) != nullptr ||
+          GetWindowTextLengthW(window) == 0 || (GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
+        return TRUE;
+
+      DWORD process_id = 0;
+      GetWindowThreadProcessId(window, &process_id);
+      if (process_id == GetCurrentProcessId())
+        return TRUE;
+      std::wstring path = process_path(process_id);
+      if (same_exe(narrow(base_name(path)), "ApplicationFrameHost.exe"))
+      {
+        GetWindowThreadProcessId(content_window(window), &process_id);
+        path = process_path(process_id);
+      }
+      const std::string exe = path.empty() ? process_exe(process_id) : narrow(base_name(path));
+      if (exe.empty() || same_exe(exe, "explorer.exe") || same_exe(exe, "ApplicationFrameHost.exe"))
+        return TRUE;
+      for (const RunningApp &app : list)
+      {
+        if (same_exe(app.exe, exe))
+          return TRUE;
+      }
+      list.push_back({exe, path.empty() ? exe : app_name(path)});
+      return TRUE;
+    }
+  }
+
   std::vector<RunningApp> running_apps()
   {
     std::vector<RunningApp> apps;
-    EnumWindows(
-        [](HWND window, LPARAM param) -> BOOL
-        {
-          auto &list = *reinterpret_cast<std::vector<RunningApp> *>(param);
-          if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) != nullptr ||
-              GetWindowTextLengthW(window) == 0 || (GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
-            return TRUE;
-
-          DWORD process_id = 0;
-          GetWindowThreadProcessId(window, &process_id);
-          if (process_id == GetCurrentProcessId())
-            return TRUE;
-          std::wstring path = process_path(process_id);
-          if (same_exe(narrow(base_name(path)), "ApplicationFrameHost.exe"))
-          {
-            GetWindowThreadProcessId(content_window(window), &process_id);
-            path = process_path(process_id);
-          }
-          const std::string exe = path.empty() ? process_exe(process_id) : narrow(base_name(path));
-          if (exe.empty() || same_exe(exe, "explorer.exe") || same_exe(exe, "ApplicationFrameHost.exe"))
-            return TRUE;
-          for (const RunningApp &app : list)
-          {
-            if (same_exe(app.exe, exe))
-              return TRUE;
-          }
-          list.push_back({exe, path.empty() ? exe : app_name(path)});
-          return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&apps));
+    EnumWindows(add_running_app, reinterpret_cast<LPARAM>(&apps));
     std::sort(apps.begin(), apps.end(), [](const RunningApp &a, const RunningApp &b)
               { return lstrcmpiW(widen(a.name).c_str(), widen(b.name).c_str()) < 0; });
     return apps;
@@ -406,8 +412,9 @@ namespace vietime_win
   {
     DWORD light = 0;
     DWORD size = sizeof light;
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                 L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size) != ERROR_SUCCESS)
+      return !IsThemeActive();
     return light != 0;
   }
 
