@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 Cao Duc Anh <anhcd.151635@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'platform/windows/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Kiểm phiên bản khớp tag
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(sed -n 's/^ *set(APP_VERSION \(.*\))$/\1/p' CMakeLists.txt)"
+          test "v$version" = "$GITHUB_REF_NAME"
+
+      - name: Kiểm file chạy độc lập
+        run: |
+          objdump -p build/DauThanh.exe | grep 'DLL Name'
+          ! objdump -p build/DauThanh.exe | grep -iE 'libstdc|libgcc|winpthread|vietime'
+
+      - name: Gom file
+        run: |
+          mkdir dist
+          cp build/DauThanh.exe LICENSE dist/
+          cd dist && sha256sum DauThanh.exe > DauThanh.exe.sha256 && cat DauThanh.exe.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DauThanh-windows
+          path: dist
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DauThanh-windows
+          path: dist
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/DauThanh.exe
+
+      - name: Tạo bản nháp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+            --title "Dấu Thanh ${GITHUB_REF_NAME#v}" --generate-notes
