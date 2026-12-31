@@ -72,6 +72,8 @@ namespace vietime_win
 
   void Typist::set_vietnamese(bool vietnamese)
   {
+    if (vietnamese_ == vietnamese)
+      return;
     forget();
     vietnamese_ = vietnamese;
   }

@@ -34,6 +34,27 @@ namespace
     check(from_text(to_text(s)).apps.empty(), "xoa het ung dung thi van trong");
   }
 
+  void test_modes()
+  {
+    Settings s;
+    choose_mode(s, "Code.exe", false);
+    check(!s.vietnamese && s.modes.empty(), "tat nho thi doi cho moi ung dung");
+    s.vietnamese = true;
+    s.remember_mode = true;
+    choose_mode(s, "Code.exe", false);
+    choose_mode(s, "Zalo.exe", true);
+    choose_mode(s, "", true);
+    check(s.vietnamese && !mode_for(s, "code.EXE") && mode_for(s, "Zalo.exe"), "moi ung dung mot che do");
+    check(mode_for(s, "notepad.exe"), "ung dung moi dung che do chung");
+    choose_mode(s, "CODE.exe", true);
+    check_eq(s.modes.size(), std::size_t{2}, "khong ghi trung ung dung");
+    choose_mode(s, "Code.exe", false);
+    const Settings back = from_text(to_text(s));
+    check(back.remember_mode && back.modes.size() == 2 && !mode_for(back, "Code.exe"), "luu va doc lai");
+    s.remember_mode = false;
+    check(mode_for(s, "Code.exe"), "tat nho thi bo qua danh sach");
+  }
+
   void test_bad_text()
   {
     const Settings s = from_text("\xEF\xBB\xBFvni=1\r\nauto_restore=co\r\nhotkey=Ctrl+C\r\nla=1\r\n=\r\napp=|x|game\r\napp");
@@ -97,6 +118,7 @@ namespace
 void test_windows_settings()
 {
   test_round_trip();
+  test_modes();
   test_bad_text();
   test_hotkeys();
   test_chat();

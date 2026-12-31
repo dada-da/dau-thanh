@@ -43,6 +43,7 @@ namespace vietime_win
         {"run_as_admin", [](Settings &s) -> bool & { return s.run_as_admin; }},
         {"use_macros", [](Settings &s) -> bool & { return s.use_macros; }},
         {"macros_in_english", [](Settings &s) -> bool & { return s.macros_in_english; }},
+        {"remember_mode", [](Settings &s) -> bool & { return s.remember_mode; }},
     };
 
     char lower(char c)
@@ -99,6 +100,37 @@ namespace vietime_win
         return &rule;
     }
     return nullptr;
+  }
+
+  bool mode_for(const Settings &settings, std::string_view exe)
+  {
+    if (settings.remember_mode)
+    {
+      for (const AppMode &mode : settings.modes)
+      {
+        if (same_exe(mode.exe, exe))
+          return mode.vietnamese;
+      }
+    }
+    return settings.vietnamese;
+  }
+
+  void choose_mode(Settings &settings, const std::string &exe, bool vietnamese)
+  {
+    if (!settings.remember_mode || exe.empty())
+    {
+      settings.vietnamese = vietnamese;
+      return;
+    }
+    for (AppMode &mode : settings.modes)
+    {
+      if (same_exe(mode.exe, exe))
+      {
+        mode.vietnamese = vietnamese;
+        return;
+      }
+    }
+    settings.modes.push_back({exe, vietnamese});
   }
 
   std::string key_name(unsigned key)
@@ -208,6 +240,8 @@ namespace vietime_win
       text += "app=" + one_line(rule.exe) + "|" + one_line(rule.name) + "|" +
               (rule.game ? "game|" + key_name(rule.chat_key) : "english") + "\n";
     }
+    for (const AppMode &mode : settings.modes)
+      text += "mode=" + one_line(mode.exe) + "|" + (mode.vietnamese ? "1" : "0") + "\n";
     return text;
   }
 
@@ -233,6 +267,14 @@ namespace vietime_win
         std::optional<AppRule> rule = rule_from_text(line);
         if (rule && find_rule(settings, rule->exe) == nullptr)
           settings.apps.push_back(*rule);
+      }
+      else if (name == "mode")
+      {
+        AppMode mode;
+        mode.exe = next_part(line, '|');
+        mode.vietnamese = line != "0";
+        if (!mode.exe.empty())
+          settings.modes.push_back(mode);
       }
       else if (line == "0" || line == "1")
       {

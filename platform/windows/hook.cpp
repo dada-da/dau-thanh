@@ -20,6 +20,7 @@ namespace vietime_win
     constexpr wchar_t kFiller = 0x202F;
     constexpr WORD kUnassignedKey = 0xE8;
     constexpr UINT kMsgSettings = WM_APP + 10;
+    constexpr UINT kMsgMode = WM_APP + 11;
     constexpr UINT kCheckInterval = 3000;
     constexpr ULONGLONG kParkedLifetime = 120000;
 
@@ -39,6 +40,8 @@ namespace vietime_win
       HHOOK keyboard = nullptr;
       HHOOK mouse = nullptr;
       HWND window = nullptr;
+      std::string app;
+      bool vietnamese = true;
       Field field = Field::Plain;
       bool english_app = false;
       bool own_window = false;
@@ -149,7 +152,7 @@ namespace vietime_win
       for (Typist *typist : {g->typist.get(), g->parked.get()})
       {
         typist->configure(g->settings.engine, macros);
-        typist->set_vietnamese(g->settings.vietnamese);
+        typist->set_vietnamese(g->vietnamese);
       }
     }
 
@@ -176,6 +179,32 @@ namespace vietime_win
         g->parked->forget();
     }
 
+    void report_mode(bool chosen)
+    {
+      auto event = std::make_unique<ModeEvent>(ModeEvent{g->vietnamese, chosen, g->app});
+      if (PostMessageW(g_owner, kMsgModeChanged, 0, reinterpret_cast<LPARAM>(event.get())))
+        (void)event.release();
+    }
+
+    void follow_app_mode()
+    {
+      const bool vietnamese = mode_for(g->settings, g->app);
+      g->typist->set_vietnamese(vietnamese);
+      if (g->vietnamese == vietnamese)
+        return;
+      g->vietnamese = vietnamese;
+      report_mode(false);
+    }
+
+    void change_mode(bool vietnamese)
+    {
+      forget_all();
+      choose_mode(g->settings, g->app, vietnamese);
+      g->vietnamese = vietnamese;
+      g->typist->set_vietnamese(vietnamese);
+      report_mode(true);
+    }
+
     void inspect_window(HWND window)
     {
       const bool changed = window != g->window;
@@ -200,6 +229,8 @@ namespace vietime_win
       }
 
       const std::string exe = window_exe(window);
+      g->app = exe;
+      follow_app_mode();
       const AppRule *rule = find_rule(g->settings, exe);
       g->english_app = rule != nullptr && !rule->game;
       if (g->english_app)
@@ -264,15 +295,6 @@ namespace vietime_win
       }
     }
 
-    void toggle_mode()
-    {
-      forget_all();
-      g->settings.vietnamese = !g->settings.vietnamese;
-      g->typist->set_vietnamese(g->settings.vietnamese);
-      g->parked->set_vietnamese(g->settings.vietnamese);
-      PostMessageW(g_owner, kMsgModeChanged, g->settings.vietnamese, 0);
-    }
-
     bool handle_hotkey(DWORD key, bool down)
     {
       const Hotkey &hotkey = g->settings.hotkey;
@@ -302,7 +324,7 @@ namespace vietime_win
           add_key(inputs, kUnassignedKey, 0, 0);
           SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
         }
-        toggle_mode();
+        change_mode(!g->vietnamese);
         return true;
       }
 
@@ -323,7 +345,7 @@ namespace vietime_win
         const bool clicked = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
                               GetAsyncKeyState(VK_MBUTTON)) != 0;
         if (!clicked)
-          toggle_mode();
+          change_mode(!g->vietnamese);
         g->chord_broken = true;
       }
       if (modifier == kAlt && !g->chord_broken)
@@ -387,15 +409,15 @@ namespace vietime_win
         return false;
 
       const HWND window = GetForegroundWindow();
-      if (window != g->window)
+      if (window != g->window && !is_shell_window(window))
         inspect_window(window);
 
       if (handle_hotkey(event.vkCode, down))
         return true;
-      if (!down || window == nullptr || g->english_app || g->own_window)
+      if (!down || window == nullptr || window != g->window || g->english_app || g->own_window)
         return false;
       const bool expands_in_english = g->settings.use_macros && g->settings.macros_in_english && g->field != Field::Game;
-      if (!g->settings.vietnamese && !expands_in_english)
+      if (!g->vietnamese && !expands_in_english)
         return false;
 
       return handle_text(event);
@@ -410,6 +432,20 @@ namespace vietime_win
       const bool swallow = handle_key(event, message == WM_KEYDOWN || message == WM_SYSKEYDOWN);
       watch_mouse();
       return swallow ? 1 : CallNextHookEx(nullptr, code, message, param);
+    }
+
+    void follow_foreground()
+    {
+      const HWND window = GetForegroundWindow();
+      if (window == nullptr || window == g->window || is_shell_window(window))
+        return;
+      inspect_window(window);
+      watch_mouse();
+    }
+
+    void CALLBACK on_foreground(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD)
+    {
+      follow_foreground();
     }
 
     bool renew_keyboard_hook()
@@ -429,11 +465,14 @@ namespace vietime_win
       State state;
       g = &state;
       state.settings = *initial;
+      state.vietnamese = state.settings.vietnamese;
       configure_typists();
       SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 
       if (!renew_keyboard_hook())
         PostMessageW(g_owner, kMsgHookFailed, 0, 0);
+      const HWINEVENTHOOK foreground = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+                                                       on_foreground, 0, 0, WINEVENT_OUTOFCONTEXT);
       const UINT_PTR timer = SetTimer(nullptr, 0, kCheckInterval, nullptr);
 
       MSG message;
@@ -445,22 +484,30 @@ namespace vietime_win
           forget_all();
           state.settings = *next;
           configure_typists();
+          follow_app_mode();
           state.chat.close();
           state.window = nullptr;
           watch_mouse();
         }
+        else if (message.message == kMsgMode)
+        {
+          change_mode(message.wParam != 0);
+        }
         else if (message.message == WM_TIMER)
         {
           renew_keyboard_hook();
+          follow_foreground();
           if (GetTickCount64() - state.parked_at > kParkedLifetime)
             state.parked->forget();
           watch_mouse();
-          if (state.window != nullptr && state.window == GetForegroundWindow())
+          if (state.window != nullptr && state.window == GetForegroundWindow() && !state.typist->composing())
             inspect_window(state.window);
         }
       }
 
       KillTimer(nullptr, timer);
+      if (foreground != nullptr)
+        UnhookWinEvent(foreground);
       if (state.mouse != nullptr)
         UnhookWindowsHookEx(state.mouse);
       if (state.keyboard != nullptr)
@@ -486,6 +533,11 @@ namespace vietime_win
     auto next = std::make_unique<Settings>(settings);
     if (PostThreadMessageW(g_thread_id, kMsgSettings, 0, reinterpret_cast<LPARAM>(next.get())))
       (void)next.release();
+  }
+
+  void request_mode(bool vietnamese)
+  {
+    PostThreadMessageW(g_thread_id, kMsgMode, vietnamese ? 1 : 0, 0);
   }
 
   void pause_hook(bool paused)

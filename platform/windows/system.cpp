@@ -234,6 +234,15 @@ namespace vietime_win
     return whole && (GetWindowLongW(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION;
   }
 
+  bool is_shell_window(HWND window)
+  {
+    static constexpr const char *types[] = {
+        "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
+        "MultitaskingViewFrame", "XamlExplorerHostIslandWindow", "ForegroundStaging", "TaskSwitcherWnd"};
+    const std::string type = window_type(window);
+    return std::any_of(std::begin(types), std::end(types), [&](const char *name) { return type == name; });
+  }
+
   bool runs_exclusive_fullscreen()
   {
     QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;

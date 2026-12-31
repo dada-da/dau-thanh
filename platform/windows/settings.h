@@ -40,6 +40,12 @@ namespace vietime_win
     unsigned chat_key = 0;
   };
 
+  struct AppMode
+  {
+    std::string exe;
+    bool vietnamese = true;
+  };
+
   struct Settings
   {
     bool vietnamese = true;
@@ -50,11 +56,15 @@ namespace vietime_win
     bool run_as_admin = false;
     bool use_macros = true;
     bool macros_in_english = false;
+    bool remember_mode = false;
+    std::vector<AppMode> modes;
     std::vector<Macro> macros;
     std::vector<AppRule> apps{{"mstsc.exe", "Remote Desktop", false, 0}};
   };
 
   bool same_exe(std::string_view a, std::string_view b);
+  bool mode_for(const Settings &settings, std::string_view exe);
+  void choose_mode(Settings &settings, const std::string &exe, bool vietnamese);
   const AppRule *find_rule(const Settings &settings, std::string_view exe);
 
   std::string key_name(unsigned key);
