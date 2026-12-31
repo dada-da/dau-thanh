@@ -34,6 +34,7 @@ namespace vietime_win
   std::string window_type(HWND window);
   std::string window_title(HWND window);
   bool covers_monitor(HWND window);
+  bool is_shell_window(HWND window);
   bool runs_exclusive_fullscreen();
 
   std::vector<RunningApp> running_apps();

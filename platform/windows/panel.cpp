@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <memory>
 
 #include "draw.h"
 #include "hook.h"
@@ -38,6 +39,7 @@ namespace vietime_win
       kIdAdmin,
       kIdMacros,
       kIdMacroTable,
+      kIdRemember,
       kIdAddLabel,
       kIdAdd,
       kIdApps,
@@ -78,6 +80,8 @@ namespace vietime_win
         {kIdModern, L"Đặt dấu kiểu mới", L"hoà, không phải hòa",
          [](Settings &s) -> bool & { return s.engine.modern_tone; }},
         {kIdMacros, L"Cho phép gõ tắt", L"", [](Settings &s) -> bool & { return s.use_macros; }},
+        {kIdRemember, L"Nhớ Anh/Việt theo ứng dụng", L"đổi ở đâu, nhớ ở đó",
+         [](Settings &s) -> bool & { return s.remember_mode; }},
         {kIdStartup, L"Khởi động cùng Windows", L"", [](Settings &s) -> bool & { return s.start_with_windows; }},
         {kIdShow, L"Mở bảng này mỗi khi khởi động", L"", [](Settings &s) -> bool & { return s.show_panel; }},
         {kIdAdmin, L"Chạy bằng quyền quản trị", L"cho game cần quyền này",
@@ -103,6 +107,7 @@ namespace vietime_win
       HWND toast = nullptr;
       HINSTANCE instance = nullptr;
       Settings settings;
+      bool vietnamese = true;
       UINT dpi = 96;
       HFONT font = nullptr;
       HFONT small_font = nullptr;
@@ -181,11 +186,12 @@ namespace vietime_win
       data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
       data.uCallbackMessage = kMsgTray;
 
-      const COLORREF color = taskbar_is_light() ? (g.settings.vietnamese ? kInk : kEnglish)
-                                                : (g.settings.vietnamese ? kWhite : kEnglishOnDark);
-      HICON icon = make_letter_icon(g.settings.vietnamese, tray_icon_size(), color);
+      const bool light = taskbar_is_light();
+      const COLORREF color = light ? (g.vietnamese ? kInk : kEnglish)
+                                                : (g.vietnamese ? kWhite : kEnglishOnDark);
+      HICON icon = make_letter_icon(g.vietnamese, tray_icon_size(), color, light ? kTrack : kDarkTaskbar);
       data.hIcon = icon;
-      const std::wstring tip = std::wstring(g.settings.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
+      const std::wstring tip = std::wstring(g.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
                                (g.settings.engine.vni ? L"VNI" : L"Telex") + L"\nĐổi: " +
                                spaced(hotkey_name(g.settings.hotkey));
       lstrcpynW(data.szTip, tip.c_str(), static_cast<int>(std::size(data.szTip)));
@@ -368,11 +374,23 @@ namespace vietime_win
 
     void set_mode(bool vietnamese)
     {
-      if (g.settings.vietnamese == vietnamese)
-        return;
-      g.settings.vietnamese = vietnamese;
-      settings_changed();
-      show_toast();
+      if (g.vietnamese != vietnamese)
+        request_mode(vietnamese);
+    }
+
+    void on_mode_event(const ModeEvent &event)
+    {
+      g.vietnamese = event.vietnamese;
+      if (event.chosen)
+      {
+        choose_mode(g.settings, event.app, event.vietnamese);
+        store();
+      }
+      update_tray();
+      if (IsWindowVisible(g.window))
+        refresh_controls();
+      if (event.chosen)
+        show_toast();
     }
 
     void end_capture()
@@ -590,7 +608,7 @@ namespace vietime_win
     {
       const std::wstring mode = L"Tiếng Việt\t" + spaced(hotkey_name(g.settings.hotkey));
       HMENU menu = CreatePopupMenu();
-      AppendMenuW(menu, MF_STRING | (g.settings.vietnamese ? MF_CHECKED : 0u), kIdTrayMode, mode.c_str());
+      AppendMenuW(menu, MF_STRING | (g.vietnamese ? MF_CHECKED : 0u), kIdTrayMode, mode.c_str());
       AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
       AppendMenuW(menu, MF_STRING | (g.settings.engine.vni ? 0u : MF_CHECKED), kIdTrayTelex, L"Telex");
       AppendMenuW(menu, MF_STRING | (g.settings.engine.vni ? MF_CHECKED : 0u), kIdTrayVni, L"VNI");
@@ -634,6 +652,8 @@ namespace vietime_win
           change_admin();
           return;
         }
+        if (id == kIdRemember)
+          g.settings.vietnamese = g.vietnamese;
         if (id == kIdStartup)
           set_start_with_windows(g.settings.start_with_windows);
         settings_changed();
@@ -691,7 +711,7 @@ namespace vietime_win
         ShowWindow(g.window, SW_HIDE);
         break;
       case kIdTrayMode:
-        set_mode(!g.settings.vietnamese);
+        set_mode(!g.vietnamese);
         break;
       case kIdTrayTelex:
       case kIdTrayVni:
@@ -768,7 +788,7 @@ namespace vietime_win
 
       if (mode)
       {
-        const bool on = g.settings.vietnamese == (id == kIdVietnamese);
+        const bool on = g.vietnamese == (id == kIdVietnamese);
         inside = !on ? (pressed ? kPressed : kTrack) : id == kIdVietnamese ? kStrong : kEnglish;
         ink = on ? kWhite : kInk;
         border_width = 0;
@@ -1005,12 +1025,12 @@ namespace vietime_win
       GetClientRect(window, &area);
       fill(dc, area, kInk);
       const int size = px(30);
-      HICON icon = make_letter_icon(g.settings.vietnamese, size, g.settings.vietnamese ? kWhite : kEnglishOnDark);
+      HICON icon = make_letter_icon(g.vietnamese, size, g.vietnamese ? kWhite : kEnglishOnDark, kInk);
       DrawIconEx(dc, px(11), (area.bottom - size) / 2, icon, size, size, 0, nullptr, DI_NORMAL);
       DestroyIcon(icon);
       RECT label = area;
       label.left = px(11) + size + px(12);
-      text(dc, g.settings.vietnamese ? L"Tiếng Việt" : L"Tiếng Anh", label, g.bold, kWhite,
+      text(dc, g.vietnamese ? L"Tiếng Việt" : L"Tiếng Anh", label, g.bold, kWhite,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE);
       EndPaint(window, &paint);
       return 0;
@@ -1085,18 +1105,14 @@ namespace vietime_win
         return 0;
       case kMsgTray:
         if (LOWORD(lparam) == WM_LBUTTONUP)
-          set_mode(!g.settings.vietnamese);
+          set_mode(!g.vietnamese);
         else if (LOWORD(lparam) == WM_LBUTTONDBLCLK)
           show_panel(window);
         else if (LOWORD(lparam) == WM_RBUTTONUP)
           show_tray_menu();
         return 0;
       case kMsgModeChanged:
-        g.settings.vietnamese = wparam != 0;
-        store();
-        update_tray();
-        refresh_controls();
-        show_toast();
+        on_mode_event(*std::unique_ptr<ModeEvent>(reinterpret_cast<ModeEvent *>(lparam)));
         return 0;
       case kMsgHookFailed:
         g.failure = "Không bắt được bàn phím. Hãy tắt phần mềm đang chặn rồi mở lại bộ gõ.";
@@ -1143,6 +1159,7 @@ namespace vietime_win
 
     g.instance = instance;
     g.settings = settings;
+    g.vietnamese = settings.vietnamese;
     g.taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
     g.window = CreateWindowExW(0, kPanelClass, L"Bảng điều khiển", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0,
                                400, 300, nullptr, nullptr, instance, nullptr);
