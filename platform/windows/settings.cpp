@@ -41,6 +41,8 @@ namespace vietime_win
         {"start_with_windows", [](Settings &s) -> bool & { return s.start_with_windows; }},
         {"show_panel", [](Settings &s) -> bool & { return s.show_panel; }},
         {"run_as_admin", [](Settings &s) -> bool & { return s.run_as_admin; }},
+        {"use_macros", [](Settings &s) -> bool & { return s.use_macros; }},
+        {"macros_in_english", [](Settings &s) -> bool & { return s.macros_in_english; }},
     };
 
     char lower(char c)

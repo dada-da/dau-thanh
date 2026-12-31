@@ -41,6 +41,9 @@ namespace vietime_win
 
   bool load_settings(Settings &settings);
   bool save_settings(const Settings &settings);
+  void load_macros(Settings &settings);
+  bool save_macros(const Settings &settings);
+  MacroFile read_macro_file(const std::wstring &path);
   void set_start_with_windows(bool enabled);
 
   bool taskbar_is_light();

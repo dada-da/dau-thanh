@@ -48,6 +48,9 @@ namespace vietime_win
     bool start_with_windows = true;
     bool show_panel = false;
     bool run_as_admin = false;
+    bool use_macros = true;
+    bool macros_in_english = false;
+    std::vector<Macro> macros;
     std::vector<AppRule> apps{{"mstsc.exe", "Remote Desktop", false, 0}};
   };
 

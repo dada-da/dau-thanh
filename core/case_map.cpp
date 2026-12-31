@@ -3,6 +3,8 @@
 
 #include "case_map.h"
 
+#include <initializer_list>
+
 namespace vietime
 {
   bool is_upper_ascii(char c)
@@ -48,6 +50,16 @@ namespace vietime
     if (c >= 0x1EA0 && c <= 0x1EF9 && (c % 2) == 1)
       return c - 1;
 
+    return c;
+  }
+
+  char32_t to_lower_viet(char32_t c)
+  {
+    for (char32_t lower : {c + 1, c + 0x20})
+    {
+      if (to_upper_viet(lower) == c)
+        return lower;
+    }
     return c;
   }
 }

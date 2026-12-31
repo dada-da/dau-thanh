@@ -12,6 +12,7 @@
 
 #include "draw.h"
 #include "hook.h"
+#include "macro_window.h"
 
 namespace vietime_win
 {
@@ -35,6 +36,8 @@ namespace vietime_win
       kIdStartup,
       kIdShow,
       kIdAdmin,
+      kIdMacros,
+      kIdMacroTable,
       kIdAddLabel,
       kIdAdd,
       kIdApps,
@@ -47,6 +50,7 @@ namespace vietime_win
       kIdTrayTelex,
       kIdTrayVni,
       kIdTrayPanel,
+      kIdTrayMacros,
       kIdTrayQuit,
       kIdRuleEnglish = 300,
       kIdRuleGame0,
@@ -73,6 +77,7 @@ namespace vietime_win
         {kIdHorn, L"Gõ w thành ư", L"tw thành tư", [](Settings &s) -> bool & { return s.engine.standalone_w; }},
         {kIdModern, L"Đặt dấu kiểu mới", L"hoà, không phải hòa",
          [](Settings &s) -> bool & { return s.engine.modern_tone; }},
+        {kIdMacros, L"Cho phép gõ tắt", L"", [](Settings &s) -> bool & { return s.use_macros; }},
         {kIdStartup, L"Khởi động cùng Windows", L"", [](Settings &s) -> bool & { return s.start_with_windows; }},
         {kIdShow, L"Mở bảng này mỗi khi khởi động", L"", [](Settings &s) -> bool & { return s.show_panel; }},
         {kIdAdmin, L"Chạy bằng quyền quản trị", L"cho game cần quyền này",
@@ -269,7 +274,10 @@ namespace vietime_win
         y += 8;
       for (const Option &option : kOptions)
       {
-        place(option.id, advanced, 20, y, 410, 34);
+        const bool has_button = option.id == kIdMacros;
+        place(option.id, advanced, 20, y, has_button ? 280 : 410, 34);
+        if (has_button)
+          place(kIdMacroTable, advanced, 310, y + 2, 120, 30);
         if (advanced)
           y += 34;
       }
@@ -344,6 +352,18 @@ namespace vietime_win
                    SWP_NOACTIVATE | SWP_SHOWWINDOW);
       InvalidateRect(g.toast, nullptr, TRUE);
       SetTimer(g.window, kToastTimer, 1200, nullptr);
+    }
+
+    void macros_changed(bool edited)
+    {
+      if (edited && !save_macros(g.settings))
+        show_macro_problem("Không lưu được bảng gõ tắt. Kiểm tra quyền ghi vào thư mục chứa bộ gõ.");
+      settings_changed();
+    }
+
+    void open_macros()
+    {
+      show_macro_window(g.instance, g.window, g.dpi, g.settings, macros_changed);
     }
 
     void set_mode(bool vietnamese)
@@ -576,6 +596,7 @@ namespace vietime_win
       AppendMenuW(menu, MF_STRING | (g.settings.engine.vni ? MF_CHECKED : 0u), kIdTrayVni, L"VNI");
       AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
       AppendMenuW(menu, MF_STRING, kIdTrayPanel, L"Bảng điều khiển");
+      AppendMenuW(menu, MF_STRING, kIdTrayMacros, L"Bảng gõ tắt");
       AppendMenuW(menu, MF_STRING, kIdTrayQuit, L"Kết thúc");
       SetMenuDefaultItem(menu, kIdTrayMode, FALSE);
 
@@ -676,6 +697,10 @@ namespace vietime_win
       case kIdTrayVni:
         g.settings.engine.vni = id == kIdTrayVni;
         settings_changed();
+        break;
+      case kIdMacroTable:
+      case kIdTrayMacros:
+        open_macros();
         break;
       case kIdTrayPanel:
         show_panel(g.window);
@@ -957,6 +982,7 @@ namespace vietime_win
       add_control(kIdMessage, L"STATIC", L"", SS_OWNERDRAW, false);
       for (const Option &option : kOptions)
         add_control(option.id, L"BUTTON", option.label, BS_AUTOCHECKBOX);
+      add_control(kIdMacroTable, L"BUTTON", L"Bảng gõ tắt", drawn);
       add_control(kIdAddLabel, L"STATIC", L"Cách gõ riêng", SS_LEFTNOWORDWRAP, false);
       add_control(kIdAdd, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL);
       SetWindowSubclass(add_control(kIdApps, L"LISTBOX", L"", LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY | WS_VSCROLL | WS_BORDER),

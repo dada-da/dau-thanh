@@ -6,9 +6,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "ime_api.h"
+#include "macros.h"
 
 namespace vietime_win
 {
@@ -67,17 +69,28 @@ namespace vietime_win
     Typist(const Typist &) = delete;
     Typist &operator=(const Typist &) = delete;
 
-    void configure(const EngineOptions &options);
+    void configure(const EngineOptions &options, const MacroTable &macros = {});
+    void set_vietnamese(bool vietnamese);
+    void allow_macros(bool allowed) { macros_allowed_ = allowed; }
     Reaction press(const KeyPress &key, Field field);
     void forget();
-    bool composing() const { return !shown_.empty(); }
+    bool composing() const { return !shown_.empty() || !before_.empty(); }
 
   private:
     Reaction type(uint32_t codepoint, Field field);
     Reaction erase(Field field);
     Reaction submit(Field field);
 
+    bool uses_macros() const { return macros_allowed_ && !macros_.empty(); }
+    void remember_ended(const std::string &text);
+    std::optional<std::string> expand(const std::string &finished) const;
+
     vietime_ctx *ctx_;
+    MacroTable macros_;
+    bool vietnamese_ = true;
+    bool macros_allowed_ = true;
+    bool word_known_ = true;
+    std::string before_;
     std::string shown_;
   };
 }
