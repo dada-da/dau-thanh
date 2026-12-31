@@ -8,83 +8,128 @@ on:
     tags: ['v*']
   pull_request:
     paths:
+      - 'core/**'
       - 'platform/windows/**'
+      - 'platform/windows-hook/**'
       - 'CMakeLists.txt'
+      - 'docs/releases/**'
       - '.github/workflows/release.yml'
 
 permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            package: g++-mingw-w64-x86-64-posix
+            file: DauThanh.exe
+          - arch: i686
+            package: g++-mingw-w64-i686-posix
+            file: DauThanh-32bit.exe
     steps:
       - uses: actions/checkout@v4
 
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-
-      - name: Build
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build
-
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build ${{ matrix.package }}
 
       - name: Kiểm phiên bản khớp tag
         if: github.ref_type == 'tag'
         run: |
           version="$(sed -n 's/^ *set(APP_VERSION \(.*\))$/\1/p' CMakeLists.txt)"
           test "v$version" = "$GITHUB_REF_NAME"
+          test -f "docs/releases/$version.md"
 
-      - name: Kiểm file chạy độc lập
+      - name: Build
         run: |
-          objdump -p build/DauThanh.exe | grep 'DLL Name'
-          ! objdump -p build/DauThanh.exe | grep -iE 'libstdc|libgcc|winpthread|vietime'
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_C_COMPILER=${{ matrix.arch }}-w64-mingw32-gcc-posix \
+            -DCMAKE_CXX_COMPILER=${{ matrix.arch }}-w64-mingw32-g++-posix \
+            -DCMAKE_RC_COMPILER=${{ matrix.arch }}-w64-mingw32-windres \
+            -DCMAKE_EXE_LINKER_FLAGS=-static \
+            -DCMAKE_SHARED_LINKER_FLAGS=-static
+          cmake --build build
+
+      - name: Kiểm file chạy độc lập trên Windows 7
+        run: |
+          ${{ matrix.arch }}-w64-mingw32-objdump -p build/DauThanh.exe | grep 'DLL Name' | tee dlls.txt
+          ! grep -iE 'api-ms|ucrt|libstdc|libgcc|winpthread|vietime' dlls.txt
 
       - name: Gom file
         run: |
-          mkdir dist
-          cp build/DauThanh.exe LICENSE dist/
-          cd dist && sha256sum DauThanh.exe > DauThanh.exe.sha256 && cat DauThanh.exe.sha256
+          mkdir dist tests-out
+          cp build/DauThanh.exe "dist/${{ matrix.file }}"
+          cp build/{ime_tests,api_tests,type_sentence,test_decode,fuzz_keys}.exe build/libvietime.dll tests-out/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DauThanh-windows
+          name: app-${{ matrix.arch }}
           path: dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.arch }}
+          path: tests-out
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x86_64, i686]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-${{ matrix.arch }}'
+          merge-multiple: true
+
+      - name: Test
+        shell: bash
+        run: |
+          ./ime_tests.exe
+          ./api_tests.exe
+          ./type_sentence.exe
+          ./test_decode.exe
+          ./fuzz_keys.exe 1 20000
+
+      - name: Mở thử ứng dụng
+        shell: pwsh
+        run: |
+          $app = Start-Process (Get-Item DauThanh*.exe).FullName -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { exit 1 }
+          Stop-Process $app
 
   publish:
     if: github.ref_type == 'tag'
-    needs: windows
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
-          name: DauThanh-windows
+          pattern: 'app-*'
+          merge-multiple: true
           path: dist
 
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: dist/DauThanh.exe
+          subject-path: dist/*.exe
 
       - name: Tạo bản nháp
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --draft --prerelease \
-            --title "Dấu Thanh ${GITHUB_REF_NAME#v}" --generate-notes
+          version="${GITHUB_REF_NAME#v}"
+          (cd dist && sha256sum *.exe > SHA256SUMS)
+          cp LICENSE dist/
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --prerelease \
+            --title "Dấu Thanh $version" --notes-file "docs/releases/$version.md"
