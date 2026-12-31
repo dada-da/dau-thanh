@@ -6,7 +6,9 @@
 #include <objidl.h>
 
 #include <algorithm>
-#include <memory>
+#include <cmath>
+#include <iterator>
+#include <vector>
 
 using std::max;
 using std::min;
@@ -31,6 +33,44 @@ namespace vietime_win
       path.AddArc(x + width - d, y + height - d, d, d, 0, 90);
       path.AddArc(x, y + height - d, d, d, 90, 90);
       path.CloseFigure();
+    }
+  }
+
+  namespace
+  {
+    struct Point
+    {
+      float x;
+      float y;
+    };
+
+    constexpr Point kLetterV[] = {{0.5f, 2}, {3.7f, 2}, {8, 10.8f}, {12.3f, 2}, {15.5f, 2}, {9.6f, 14}, {6.4f, 14}};
+    constexpr Point kLetterE[] = {{3, 2}, {13, 2}, {13, 4}, {6, 4}, {6, 7}, {12, 7}, {12, 9}, {6, 9}, {6, 12}, {13, 12}, {13, 14}, {3, 14}};
+    constexpr int kSamples = 16;
+
+    bool inside(const std::vector<Point> &shape, float x, float y)
+    {
+      bool in = false;
+      for (std::size_t i = 0, j = shape.size() - 1; i < shape.size(); j = i++)
+      {
+        const Point a = shape[i];
+        const Point b = shape[j];
+        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+          in = !in;
+      }
+      return in;
+    }
+
+    int coverage(const std::vector<Point> &shape, int left, int top)
+    {
+      int hits = 0;
+      for (int i = 0; i < kSamples * kSamples; i++)
+      {
+        const float x = static_cast<float>(left) + (static_cast<float>(i % kSamples) + 0.5f) / kSamples;
+        const float y = static_cast<float>(top) + (static_cast<float>(i / kSamples) + 0.5f) / kSamples;
+        hits += inside(shape, x, y);
+      }
+      return hits * 255 / (kSamples * kSamples);
     }
   }
 
@@ -106,30 +146,42 @@ namespace vietime_win
 
   HICON make_letter_icon(bool vietnamese, int size, COLORREF color)
   {
-    Gdiplus::Bitmap bitmap(size, size, PixelFormat32bppARGB);
+    std::vector<Point> letter = vietnamese ? std::vector<Point>(std::begin(kLetterV), std::end(kLetterV))
+                                           : std::vector<Point>(std::begin(kLetterE), std::end(kLetterE));
+    const float scale = static_cast<float>(size) / 16;
+    for (Point &p : letter)
     {
-      Gdiplus::Graphics graphics(&bitmap);
-      graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-      graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
-      Gdiplus::SolidBrush brush(to_color(color));
-
-      const float s = static_cast<float>(size) / 16;
-      if (vietnamese)
-      {
-        const Gdiplus::PointF letter[] = {{s, 2 * s}, {4 * s, 2 * s}, {8 * s, 10.5f * s}, {12 * s, 2 * s},
-                                          {15 * s, 2 * s}, {9.4f * s, 14 * s}, {6.6f * s, 14 * s}};
-        graphics.FillPolygon(&brush, letter, 7);
-      }
-      else
-      {
-        const Gdiplus::PointF letter[] = {{3 * s, 2 * s}, {13 * s, 2 * s}, {13 * s, 4.5f * s}, {6 * s, 4.5f * s},
-                                          {6 * s, 6.75f * s}, {12 * s, 6.75f * s}, {12 * s, 9.25f * s}, {6 * s, 9.25f * s},
-                                          {6 * s, 11.5f * s}, {13 * s, 11.5f * s}, {13 * s, 14 * s}, {3 * s, 14 * s}};
-        graphics.FillPolygon(&brush, letter, 12);
-      }
+      p.x = vietnamese ? p.x * scale : std::round(p.x * scale);
+      p.y = std::round(p.y * scale);
     }
-    HICON icon = nullptr;
-    bitmap.GetHICON(&icon);
+
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof info.bmiHeader;
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void *bits = nullptr;
+    HBITMAP picture = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (picture == nullptr)
+      return nullptr;
+
+    auto *pixels = static_cast<DWORD *>(bits);
+    const DWORD rgb = static_cast<DWORD>(GetRValue(color)) << 16 | static_cast<DWORD>(GetGValue(color)) << 8 | GetBValue(color);
+    for (int y = 0; y < size; y++)
+    {
+      for (int x = 0; x < size; x++)
+        *pixels++ = static_cast<DWORD>(coverage(letter, x, y)) << 24 | rgb;
+    }
+
+    const std::vector<BYTE> empty(static_cast<std::size_t>((size + 15) / 16 * 2 * size), 0);
+    ICONINFO parts = {};
+    parts.fIcon = TRUE;
+    parts.hbmColor = picture;
+    parts.hbmMask = CreateBitmap(size, size, 1, 1, empty.data());
+    HICON icon = CreateIconIndirect(&parts);
+    DeleteObject(parts.hbmMask);
+    DeleteObject(picture);
     return icon;
   }
 }

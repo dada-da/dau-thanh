@@ -156,6 +156,17 @@ namespace vietime_win
       SetWindowTextW(item(kIdMessage), widen(message).c_str());
     }
 
+    int tray_icon_size()
+    {
+      using GetMetric = int(WINAPI *)(int, UINT);
+      static const auto get_metric = reinterpret_cast<GetMetric>(
+          reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetSystemMetricsForDpi")));
+      HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+      const int size = get_metric != nullptr && taskbar != nullptr ? get_metric(SM_CXSMICON, dpi_of(taskbar))
+                                                                  : GetSystemMetrics(SM_CXSMICON);
+      return std::max(16, size);
+    }
+
     void update_tray()
     {
       NOTIFYICONDATAW data = {};
@@ -167,7 +178,7 @@ namespace vietime_win
 
       const COLORREF color = taskbar_is_light() ? (g.settings.vietnamese ? kInk : kEnglish)
                                                 : (g.settings.vietnamese ? kWhite : kEnglishOnDark);
-      HICON icon = make_letter_icon(g.settings.vietnamese, std::max(16, GetSystemMetrics(SM_CXSMICON)), color);
+      HICON icon = make_letter_icon(g.settings.vietnamese, tray_icon_size(), color);
       data.hIcon = icon;
       const std::wstring tip = std::wstring(g.settings.vietnamese ? L"Tiếng Việt, " : L"Tiếng Anh, ") +
                                (g.settings.engine.vni ? L"VNI" : L"Telex") + L"\nĐổi: " +
@@ -1028,6 +1039,9 @@ namespace vietime_win
         layout();
         return 0;
       }
+      case WM_DISPLAYCHANGE:
+        update_tray();
+        break;
       case WM_SETTINGCHANGE:
         if (lparam != 0 && lstrcmpW(reinterpret_cast<const wchar_t *>(lparam), L"ImmersiveColorSet") == 0)
           update_tray();
