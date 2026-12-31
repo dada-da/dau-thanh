@@ -14,10 +14,15 @@ namespace vietime_win
 {
   namespace
   {
-    constexpr wchar_t kSettingsName[] = L"viet-ime.ini";
-    constexpr wchar_t kMacrosName[] = L"viet-ime-macro.txt";
+    constexpr wchar_t kSettingsName[] = L"DauThanh.ini";
+    constexpr wchar_t kMacrosName[] = L"DauThanh-macro.txt";
     constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-    constexpr wchar_t kRunValue[] = L"viet-ime";
+    constexpr wchar_t kRunValue[] = L"DauThanh";
+    constexpr wchar_t kFolder[] = L"DauThanh";
+
+    constexpr wchar_t kOldSettingsName[] = L"viet-ime.ini";
+    constexpr wchar_t kOldMacrosName[] = L"viet-ime-macro.txt";
+    constexpr wchar_t kOldName[] = L"viet-ime";
 
     std::wstring own_path()
     {
@@ -45,13 +50,14 @@ namespace vietime_win
       return path.substr(0, path.find_last_of(L"\\/") + 1) + name;
     }
 
-    std::wstring user_path(const wchar_t *name)
+    std::wstring user_path(const wchar_t *name, const wchar_t *app = kFolder)
     {
       wchar_t folder[MAX_PATH] = {};
       if (FAILED(SHGetFolderPathW(nullptr, CSIDL_APPDATA | CSIDL_FLAG_CREATE, nullptr, 0, folder)))
         return L"";
-      const std::wstring own = std::wstring(folder) + L"\\viet-ime";
-      CreateDirectoryW(own.c_str(), nullptr);
+      const std::wstring own = std::wstring(folder) + L"\\" + app;
+      if (app == kFolder)
+        CreateDirectoryW(own.c_str(), nullptr);
       return own + L"\\" + name;
     }
 
@@ -290,7 +296,7 @@ namespace vietime_win
   std::string keyboard_conflict()
   {
     static constexpr const char *others[][2] = {
-        {"UniKeyNT.exe", "UniKey"}, {"UniKey.exe", "UniKey"}, {"EVKey64.exe", "EVKey"}, {"EVKey32.exe", "EVKey"}, {"EVKey.exe", "EVKey"}, {"OpenKey64.exe", "OpenKey"}, {"OpenKey32.exe", "OpenKey"}, {"OpenKey.exe", "OpenKey"}, {"GoTiengViet.exe", "GoTiengViet"}, {"VKEY.exe", "Vietkey"}};
+        {"viet-ime.exe", "Bản cũ viet-ime"}, {"UniKeyNT.exe", "UniKey"}, {"UniKey.exe", "UniKey"}, {"EVKey64.exe", "EVKey"}, {"EVKey32.exe", "EVKey"}, {"EVKey.exe", "EVKey"}, {"OpenKey64.exe", "OpenKey"}, {"OpenKey32.exe", "OpenKey"}, {"OpenKey.exe", "OpenKey"}, {"GoTiengViet.exe", "GoTiengViet"}, {"VKEY.exe", "Vietkey"}};
 
     std::string found;
     each_process([&](const PROCESSENTRY32W &entry)
@@ -316,14 +322,16 @@ namespace vietime_win
 
   bool load_settings(Settings &settings)
   {
-    for (const std::wstring &path : {portable_path(kSettingsName), user_path(kSettingsName)})
+    const std::wstring old_paths[] = {portable_path(kOldSettingsName), user_path(kOldSettingsName, kOldName)};
+    for (const std::wstring &path : {portable_path(kSettingsName), user_path(kSettingsName), old_paths[0], old_paths[1]})
     {
       std::string text;
-      if (!path.empty() && read_file(path, text) && !text.empty())
-      {
-        settings = from_text(text);
-        return true;
-      }
+      if (path.empty() || !read_file(path, text) || text.empty())
+        continue;
+      settings = from_text(text);
+      if (path == old_paths[0] || path == old_paths[1])
+        save_settings(settings);
+      return true;
     }
     return false;
   }
@@ -354,7 +362,8 @@ namespace vietime_win
 
   void load_macros(Settings &settings)
   {
-    for (const std::wstring &path : {portable_path(kMacrosName), user_path(kMacrosName)})
+    const std::wstring old_paths[] = {portable_path(kOldMacrosName), user_path(kOldMacrosName, kOldName)};
+    for (const std::wstring &path : {portable_path(kMacrosName), user_path(kMacrosName), old_paths[0], old_paths[1]})
     {
       if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
         continue;
@@ -362,6 +371,8 @@ namespace vietime_win
       if (!file.problem.empty() || file.skipped > 0)
         CopyFileW(path.c_str(), (path + L".bak").c_str(), FALSE);
       settings.macros = file.macros;
+      if (path == old_paths[0] || path == old_paths[1])
+        save_macros(settings);
       return;
     }
   }
@@ -377,6 +388,7 @@ namespace vietime_win
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS)
       return;
+    RegDeleteValueW(key, kOldName);
     if (enabled)
     {
       const std::wstring command = L"\"" + own_path() + L"\"";

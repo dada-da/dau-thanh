@@ -10,10 +10,11 @@ namespace vietime_win
 {
   constexpr UINT kMsgTray = WM_APP + 3;
   constexpr UINT kMsgShowPanel = WM_APP + 4;
-  constexpr wchar_t kPanelClass[] = L"VietImePanel";
+  constexpr wchar_t kPanelClass[] = L"DauThanhPanel";
 
   HWND create_panel(HINSTANCE instance, const Settings &settings, bool settings_found);
   void show_panel(HWND panel);
+  void ask_start_with_windows();
 }
 
 #endif

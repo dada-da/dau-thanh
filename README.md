@@ -1,3 +1,37 @@
+# Dấu Thanh
+
+Bộ gõ tiếng Việt mã nguồn mở, kiểu Telex và VNI. Hiện có bản Windows;
+macOS và Linux sẽ làm sau.
+
+- Chơi game bình thường khi vẫn bật tiếng Việt, chat vẫn gõ được dấu.
+- Gõ lẫn tiếng Anh ít bị sai: `data`, `window`, `background` giữ nguyên.
+- Gõ tắt, nhập được bảng gõ tắt của UniKey.
+- Không cần quyền quản trị. Không gửi dữ liệu ra mạng.
+
+## Dùng trên Windows
+
+Cần Windows 10 trở lên, bản 64-bit. Bộ gõ là một file `DauThanh.exe`,
+không cần cài đặt và không cần quyền quản trị.
+
+- Bấm trái vào biểu tượng V/E ở khay để đổi Anh/Việt, bấm đúp để mở bảng
+  điều khiển, bấm phải để mở menu.
+- Cài đặt nằm trong `DauThanh.ini` cạnh file exe. Nếu thư mục đó không ghi
+  được thì nằm trong `%APPDATA%\DauThanh`.
+- Trong game, bộ gõ chỉ bỏ dấu khi ô chat đang mở. Game chưa có sẵn thì thêm
+  ở "Loại trừ ứng dụng" rồi chọn phím mở chat.
+- "Nhớ Anh/Việt theo ứng dụng" trong "Nâng cao": đổi V/E ở ứng dụng nào thì
+  chỉ ứng dụng đó nhớ. Mặc định tắt.
+- Gõ tắt: "Nâng cao", rồi "Bảng gõ tắt". Nhập được file gõ tắt của UniKey.
+  Bảng lưu ở `DauThanh-macro.txt`, cùng định dạng với UniKey.
+- Để gỡ: tắt "Khởi động cùng Windows" trong "Nâng cao", bấm "Kết thúc" rồi xoá file.
+
+Build bằng MSYS2 UCRT64 hoặc MinGW-w64:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target dauthanh
+```
+
 ## Giấy phép
 
 Copyright (C) 2026 Cao Duc Anh
@@ -53,27 +87,3 @@ Phần mềm này xử lý mọi phím bạn gõ. Vì vậy:
 
 Toàn bộ mã nguồn công khai để bạn tự kiểm chứng những điều trên.
 Mỗi bản phát hành đều kèm checksum SHA-256.
-
-## Dùng thử trên Windows
-
-Cần Windows 10 trở lên, bản 64-bit. Bộ gõ là một file `viet-ime.exe`,
-không cần cài đặt và không cần quyền quản trị.
-
-- Bấm trái vào biểu tượng V/E ở khay để đổi Anh/Việt, bấm đúp để mở bảng
-  điều khiển, bấm phải để mở menu.
-- Cài đặt nằm trong `viet-ime.ini` cạnh file exe. Nếu thư mục đó không ghi
-  được thì nằm trong `%APPDATA%\viet-ime`.
-- Trong game, bộ gõ chỉ bỏ dấu khi ô chat đang mở. Game chưa có sẵn thì thêm
-  ở "Loại trừ ứng dụng" rồi chọn phím mở chat.
-- "Nhớ Anh/Việt theo ứng dụng" trong "Nâng cao": đổi V/E ở ứng dụng nào thì
-  chỉ ứng dụng đó nhớ. Mặc định tắt.
-- Gõ tắt: "Nâng cao", rồi "Bảng gõ tắt". Nhập được file gõ tắt của UniKey.
-  Bảng lưu ở `viet-ime-macro.txt`, cùng định dạng với UniKey.
-- Để gỡ: tắt "Khởi động cùng Windows", bấm "Kết thúc" rồi xoá file.
-
-Build bằng MSYS2 UCRT64 hoặc MinGW-w64:
-
-```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target viet-ime
-```

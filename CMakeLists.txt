@@ -159,7 +159,11 @@ if(WIN32)
   target_compile_definitions(vietime_static PUBLIC VIETIME_STATIC)
   target_link_libraries(vietime_static PUBLIC ime_core)
 
-  add_executable(viet-ime WIN32
+  set(APP_VERSION 0.1.0)
+  string(REPLACE "." "," APP_VERSION_COMMAS "${APP_VERSION}")
+  configure_file(platform/windows/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+
+  add_executable(dauthanh WIN32
     platform/windows/main.cpp
     platform/windows/panel.cpp
     platform/windows/draw.cpp
@@ -170,17 +174,18 @@ if(WIN32)
     platform/windows/settings.cpp
     platform/windows/macros.cpp
     platform/windows/macro_window.cpp
-    platform/windows/app.rc
+    "${CMAKE_CURRENT_BINARY_DIR}/app.rc"
     platform/windows-hook/vk_to_cp.cpp
     platform/windows-hook/diff_apply.cpp
   )
-  target_include_directories(viet-ime PRIVATE
+  target_include_directories(dauthanh PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
-  target_compile_definitions(viet-ime PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00)
-  target_link_libraries(viet-ime PRIVATE
+  set_target_properties(dauthanh PROPERTIES OUTPUT_NAME DauThanh)
+  target_compile_definitions(dauthanh PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00)
+  target_link_libraries(dauthanh PRIVATE
     vietime_static user32 gdi32 gdiplus comctl32 shell32 advapi32 version ole32 comdlg32)
   if(MINGW)
-    target_link_options(viet-ime PRIVATE -static $<$<CONFIG:Release>:-s>)
+    target_link_options(dauthanh PRIVATE -static $<$<CONFIG:Release>:-s>)
   endif()
 
   add_executable(test_decode
@@ -202,7 +207,7 @@ target_link_libraries(type_keys PRIVATE vietime)
 set(vietime_targets
   ime_core vietime ime ime_tests api_tests type_sentence fuzz_keys type_keys)
 if(WIN32)
-  list(APPEND vietime_targets vietime_static viet-ime test_decode)
+  list(APPEND vietime_targets vietime_static dauthanh test_decode)
 endif()
 foreach(t ${vietime_targets})
   if(MSVC)

@@ -18,6 +18,7 @@
 
 namespace vietime_win
 {
+  constexpr wchar_t kAppName[] = L"Dấu Thanh";
   constexpr wchar_t kReplaceArgument[] = L"--replace";
 
   struct RunningApp

@@ -51,7 +51,7 @@ namespace vietime_win
     bool vietnamese = true;
     EngineOptions engine;
     Hotkey hotkey;
-    bool start_with_windows = true;
+    bool start_with_windows = false;
     bool show_panel = false;
     bool run_as_admin = false;
     bool use_macros = true;
