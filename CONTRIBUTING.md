@@ -4,7 +4,8 @@ Khi gửi pull request, bạn xác nhận:
 
 1. Bạn là tác giả của phần đóng góp, hoặc có quyền gửi nó
 2. Bạn cấp phần đóng góp theo giấy phép của thư mục chứa nó
-   (GPL-3.0-or-later)
+   (GPL-3.0-or-later), kèm ngoại lệ trong
+   [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)
 3. Bạn trao cho người bảo trì quyền phát hành lại phần đóng góp
    đó dưới bất kỳ giấy phép nguồn mở nào được OSI công nhận
 

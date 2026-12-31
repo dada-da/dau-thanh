@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Cao Duc Anh <anhcd.151635@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "ime_api.h"
 #include "key_processor.h"
 #include "api_util.h"
