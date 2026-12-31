@@ -15,6 +15,9 @@ chi tiết.
 Bạn nhận được một bản sao của giấy phép cùng chương trình này, tại file
 [LICENSE](LICENSE). Nếu không, xem <https://www.gnu.org/licenses/>.
 
+Dự án có thêm ngoại lệ cho phép phát hành qua App Store và các kho ứng dụng
+khác. Xem [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
+
 Chủ sở hữu bản quyền bảo lưu quyền phát hành tác phẩm này theo các điều
 khoản khác.
 
