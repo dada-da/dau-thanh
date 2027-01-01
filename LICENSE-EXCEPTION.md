@@ -1,6 +1,6 @@
 # App Store exception
 
-Dấu Thanh (the viet-ime project) is licensed under the GNU General Public License, version 3 or (at
+Dấu Thanh (formerly viet-ime) is licensed under the GNU General Public License, version 3 or (at
 your option) any later version. See [LICENSE](LICENSE).
 
 As an additional permission under section 7 of the GNU General Public License
