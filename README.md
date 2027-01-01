@@ -24,7 +24,8 @@ quyền quản trị: `DauThanh.exe` cho máy 64-bit, `DauThanh-32bit.exe` cho m
   chỉ ứng dụng đó nhớ. Mặc định tắt.
 - Gõ tắt: "Nâng cao", rồi "Bảng gõ tắt". Nhập được file gõ tắt của UniKey.
   Bảng lưu ở `DauThanh-macro.txt`, cùng định dạng với UniKey.
-- Để gỡ: tắt "Khởi động cùng Windows" trong "Nâng cao", bấm "Kết thúc" rồi xoá file.
+- Để gỡ: tắt "Khởi động cùng Windows" trong "Nâng cao", bấm "Kết thúc" rồi
+  xoá file exe, `DauThanh.ini` và `DauThanh-macro.txt`.
 
 Build bằng MSYS2 UCRT64 hoặc MinGW-w64. Muốn chạy được trên Windows 7 thì
 dùng MinGW-w64 với MSVCRT, như trong `.github/workflows/release.yml`:
@@ -78,8 +79,8 @@ Bạn được tự do fork, sửa đổi và phân phối lại mã nguồn the
 Nhưng bản đã sửa đổi phải mang tên khác, để người dùng không nhầm lẫn
 với bản chính thức.
 
-Bản chính thức duy nhất được phát hành tại <[URL repo](https://github.com/dada-da/viet-ime)>. Mọi bản tải
-từ nguồn khác đều không được kiểm chứng.
+Bản chính thức duy nhất được phát hành tại
+<https://github.com/dada-da/dau-thanh/releases>. Mọi bản tải từ nguồn khác đều không được kiểm chứng.
 
 ## Quyền riêng tư
 
@@ -92,3 +93,8 @@ Phần mềm này xử lý mọi phím bạn gõ. Vì vậy:
 
 Toàn bộ mã nguồn công khai để bạn tự kiểm chứng những điều trên.
 Mỗi bản phát hành đều kèm checksum SHA-256.
+
+## Code signing policy
+
+Các bản hiện tại chưa có chữ ký số. Ai được duyệt, file nào được ký và cam kết
+quyền riêng tư: xem [Code signing policy](CODE_SIGNING_POLICY.md).
