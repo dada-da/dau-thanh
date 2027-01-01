@@ -55,9 +55,6 @@ Bạn nhận được một bản sao của giấy phép cùng chương trình n
 Dự án có thêm ngoại lệ cho phép phát hành qua App Store và các kho ứng dụng
 khác. Xem [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
 
-Chủ sở hữu bản quyền bảo lưu quyền phát hành tác phẩm này theo các điều
-khoản khác.
-
 ### Lịch sử giấy phép
 
 Các commit trước `cb8c5c0cdb307d9845cfbe1c4b792ad583847d4e` đã được phát hành công khai dưới giấy phép MIT
