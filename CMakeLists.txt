@@ -159,7 +159,7 @@ if(WIN32)
   target_compile_definitions(vietime_static PUBLIC VIETIME_STATIC)
   target_link_libraries(vietime_static PUBLIC ime_core)
 
-  set(APP_VERSION 0.1.0)
+  set(APP_VERSION 0.1.1)
   string(REPLACE "." "," APP_VERSION_COMMAS "${APP_VERSION}")
   configure_file(platform/windows/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
 
