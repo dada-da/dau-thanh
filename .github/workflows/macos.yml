@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Cao Duc Anh <anhcd.151635@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'platform/**'
+      - 'tests/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/macos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build -j4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Kiểm ứng dụng
+        run: |
+          app=build/DauThanh.app
+          plutil -lint "$app/Contents/Info.plist"
+          lipo -archs "$app/Contents/MacOS/DauThanh"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          nm "$app/Contents/MacOS/DauThanh" | grep 'OBJC_CLASS_$_DauThanhController'
+          ! otool -L "$app/Contents/MacOS/DauThanh" | grep -i vietime
+
+      - name: Cài thử
+        run: |
+          mkdir DauThanh-mac
+          cp -R build/DauThanh.app platform/macos/install.sh DauThanh-mac/
+          sh DauThanh-mac/install.sh
+          "$HOME/Library/Input Methods/DauThanh.app/Contents/MacOS/DauThanh" &
+          pid=$!
+          sleep 5
+          kill -0 $pid
+          kill $pid
+
+      - run: ditto -c -k --keepParent DauThanh-mac DauThanh-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DauThanh-mac
+          path: DauThanh-mac.zip
