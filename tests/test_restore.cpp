@@ -97,4 +97,13 @@ void test_restore()
     check_str(type_word(keys, METHOD_TELEX, true, true), want + " ", keys + " w bat");
 
   check_str(type_word("data", METHOD_TELEX, false), "dât ", "data, tat khoi phuc");
+
+  const Cases without_restore = {{"amnesia", "amnesia"}, {"Amnesia", "Amnesia"}, {"camera", "camera"}, {"video", "video"},
+                                 {"zajo", "zạo"}, {"zoo", "zô"}, {"tieengs", "tiếng"}, {"quoocs", "quốc"},
+                                 {"giuwowngf", "giường"}, {"nguoiwf", "người"}, {"khuyur", "khuỷu"}, {"mana", "mân"}};
+
+  for (const auto &[keys, want] : without_restore)
+    check_str(type_word(keys, METHOD_TELEX, false), want + " ", keys + " tat khoi phuc");
+
+  check_str(type_word("amne1", METHOD_VNI, false), "amne1 ", "amne1 vni tat khoi phuc");
 }

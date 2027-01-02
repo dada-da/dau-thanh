@@ -10,6 +10,7 @@
 
 namespace vietime
 {
+  bool has_split_vowels(const std::u32string &base);
   bool can_become_syllable(const std::u32string &base);
   bool is_valid_syllable(const std::u32string &base, Tone tone);
 }

@@ -128,6 +128,13 @@ namespace vietime
     }
   }
 
+  bool has_split_vowels(const std::u32string &base)
+  {
+    const SyllableParts p = split_syllable(base);
+
+    return std::any_of(p.coda.begin(), p.coda.end(), is_vowel);
+  }
+
   bool can_become_syllable(const std::u32string &base)
   {
     const SyllableParts p = split_syllable(base);
