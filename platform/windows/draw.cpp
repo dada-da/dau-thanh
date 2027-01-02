@@ -44,7 +44,7 @@ namespace vietime_win
       float y;
     };
 
-    constexpr Point kLetterV[] = {{0.8f, 2}, {3.2f, 2}, {8, 11.6f}, {12.8f, 2}, {15.2f, 2}, {9.2f, 14}, {6.8f, 14}};
+    constexpr Point kLetterV[] = {{2.6f, 2}, {4.9f, 2}, {8, 11}, {11.1f, 2}, {13.4f, 2}, {9.15f, 14}, {6.85f, 14}};
     constexpr Point kLetterE[] = {{3, 2}, {13, 2}, {13, 4}, {6, 4}, {6, 7}, {12, 7}, {12, 9}, {6, 9}, {6, 12}, {13, 12}, {13, 14}, {3, 14}};
     constexpr int kSamples = 16;
 
