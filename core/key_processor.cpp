@@ -41,7 +41,7 @@ namespace vietime
     if (is_digit_run(key))
       make_literal();
 
-    bool is_pass_through = literal_ || (auto_restore_ && !can_become_syllable(base_));
+    bool is_pass_through = literal_ || has_split_vowels(base_) || (auto_restore_ && !can_become_syllable(base_));
 
     if (is_modifier_block_key(key, method_) && block_modified_pos_.has_value())
       is_pass_through = true;
