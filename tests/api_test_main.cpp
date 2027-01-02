@@ -19,6 +19,7 @@ void test_hook_apply();
 void test_typist();
 void test_macros();
 void test_windows_settings();
+void test_mac_composer();
 
 int main(void)
 {
@@ -29,6 +30,7 @@ int main(void)
   test_typist();
   test_macros();
   test_windows_settings();
+  test_mac_composer();
 
   std::cout << "\n"
             << (g_failures == 0 ? "TAT CA PASS" : "CO LOI")

@@ -128,12 +128,15 @@ add_executable(api_tests
   tests/test_typist.cpp
   tests/test_macros.cpp
   tests/test_windows_settings.cpp
+  platform/macos/composer.cpp
+  tests/test_mac_composer.cpp
 )
 target_link_libraries(api_tests PRIVATE vietime)
 target_include_directories(api_tests PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"
   "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook"
-  "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows")
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows"
+  "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos")
 add_test(NAME api COMMAND api_tests)
 
 add_executable(type_sentence tests/type_sentence.c)
@@ -151,15 +154,53 @@ endif()
 
 set_tests_properties(fuzz PROPERTIES TIMEOUT 300)
 
-if(WIN32)
-  enable_language(RC)
+set(APP_VERSION 0.1.2)
 
+if(WIN32 OR APPLE)
   add_library(vietime_static STATIC core/ime_api.cpp)
   target_include_directories(vietime_static PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
   target_compile_definitions(vietime_static PUBLIC VIETIME_STATIC)
   target_link_libraries(vietime_static PUBLIC ime_core)
+endif()
 
-  set(APP_VERSION 0.1.2)
+if(APPLE)
+  enable_language(OBJCXX)
+  set(CMAKE_OBJCXX_STANDARD 17)
+  set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+
+  add_library(mac_session STATIC
+    platform/macos/session.mm
+    platform/macos/controller.mm
+    platform/macos/composer.cpp
+    platform/windows/typist.cpp
+    platform/windows/macros.cpp
+    platform/windows-hook/diff_apply.cpp
+  )
+  target_include_directories(mac_session PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos"
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows"
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows-hook")
+  target_link_libraries(mac_session PUBLIC
+    vietime_static "-framework Cocoa" "-framework Carbon" "-framework InputMethodKit")
+  target_compile_options(mac_session PUBLIC $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+
+  configure_file(platform/macos/Info.plist.in "${CMAKE_CURRENT_BINARY_DIR}/Info.plist" @ONLY)
+  set_source_files_properties(platform/macos/letter.tiff PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  add_executable(dauthanh MACOSX_BUNDLE platform/macos/main.mm platform/macos/letter.tiff)
+  set_target_properties(dauthanh PROPERTIES
+    OUTPUT_NAME DauThanh
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/Info.plist")
+  target_link_libraries(dauthanh PRIVATE mac_session)
+  target_link_options(dauthanh PRIVATE -ObjC)
+
+  add_executable(test_session platform/macos/test_session.mm)
+  target_link_libraries(test_session PRIVATE mac_session)
+  add_test(NAME mac_session COMMAND test_session)
+endif()
+
+if(WIN32)
+  enable_language(RC)
+
   string(REPLACE "." "," APP_VERSION_COMMAS "${APP_VERSION}")
   configure_file(platform/windows/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
 
@@ -208,14 +249,16 @@ set(vietime_targets
   ime_core vietime ime ime_tests api_tests type_sentence fuzz_keys type_keys)
 if(WIN32)
   list(APPEND vietime_targets vietime_static dauthanh test_decode)
+elseif(APPLE)
+  list(APPEND vietime_targets vietime_static mac_session dauthanh test_session)
 endif()
 foreach(t ${vietime_targets})
   if(MSVC)
     target_compile_options(${t} PRIVATE /W4 /utf-8 $<$<CONFIG:Debug>:/WX>)
   else()
     target_compile_options(${t} PRIVATE
-      $<$<COMPILE_LANGUAGE:C,CXX>:-Wall;-Wextra;-Wshadow>
-      $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Debug>>:-Werror>)
+      $<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:-Wall;-Wextra;-Wshadow>
+      $<$<AND:$<COMPILE_LANGUAGE:C,CXX,OBJCXX>,$<CONFIG:Debug>>:-Werror>)
 
     if(NOT MINGW AND NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
       target_compile_options(${t} PRIVATE
