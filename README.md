@@ -8,6 +8,9 @@ macOS và Linux sẽ làm sau.
 - Gõ tắt, nhập được bảng gõ tắt của UniKey.
 - Không cần quyền quản trị. Không gửi dữ liệu ra mạng.
 
+Tải về: [bản mới nhất](https://github.com/dada-da/dau-thanh/releases/latest).
+Xem [ứng dụng đã thử](docs/tested-apps.md).
+
 ## Dùng trên Windows
 
 Cần Windows 7 SP1 trở lên. Bộ gõ là một file, không cần cài đặt và không cần
