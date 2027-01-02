@@ -131,5 +131,5 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           (cd dist && sha256sum *.exe > SHA256SUMS)
           cp LICENSE dist/
-          gh release create "$GITHUB_REF_NAME" dist/* --draft --prerelease \
+          gh release create "$GITHUB_REF_NAME" dist/* --draft \
             --title "Dấu Thanh $version" --notes-file "docs/releases/$version.md"
